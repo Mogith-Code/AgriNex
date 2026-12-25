@@ -1,6 +1,16 @@
-/// The same pump rules as `decidePump()` in the ESP32 sketch.
+/// The same pump rules as `firmware/agrinex-device/rules.h`.
 /// The device makes the real decision; the app uses this only for the dummy device.
-enum PumpMode { auto, manualOn, manualOff }
+/// `test/firmware_trace.dart` checks that both give the same answers.
+enum PumpMode {
+  auto('auto'),
+  manualOn('manual_on'),
+  manualOff('manual_off');
+
+  const PumpMode(this.wire);
+
+  /// The name used in messages between the app and the device.
+  final String wire;
+}
 
 class WateringRules {
   WateringRules({this.min = 40, this.max = 60});
@@ -11,17 +21,34 @@ class WateringRules {
   PumpMode mode = PumpMode.auto;
   bool pumpOn = false;
   int runs = 0;
-  Duration manualFor = const Duration(minutes: 10);
-  Duration? _startedAt, _restUntil;
+  Duration _manualFor = const Duration(minutes: 10), _manualFrom = Duration.zero, _startedAt = Duration.zero;
+  Duration? _restFrom;
 
-  Duration runTime(Duration now) => _startedAt == null ? Duration.zero : now - _startedAt!;
-  bool resting(Duration now) => _restUntil != null && now < _restUntil!;
+  bool resting(Duration now) => _restFrom != null && now - _restFrom! < rest;
+
+  void setMode(PumpMode m, Duration now, {int minutes = 10}) {
+    mode = m;
+    _manualFrom = now;
+    _manualFor = Duration(minutes: minutes < 1 || minutes > 20 ? 10 : minutes);
+  }
+
+  /// Time left before the pump stops by itself.
+  Duration left(Duration now) {
+    if (!pumpOn) return Duration.zero;
+    var d = maxRun - (now - _startedAt);
+    if (mode == PumpMode.manualOn) {
+      final manual = _manualFor - (now - _manualFrom);
+      if (manual < d) d = manual;
+    }
+    return d.isNegative ? Duration.zero : d;
+  }
 
   void _set(bool on, Duration now) {
     if (on == pumpOn) return;
     pumpOn = on;
-    _startedAt = on ? now : null;
-    if (on) runs++;
+    if (!on) return;
+    _startedAt = now;
+    runs++;
   }
 
   /// [moisture] is null when the probe gives no reading.
@@ -32,9 +59,9 @@ class WateringRules {
       if (mode == PumpMode.manualOn) mode = PumpMode.auto;
       return;
     }
-    if (pumpOn && runTime(now) >= maxRun) {
+    if (pumpOn && now - _startedAt >= maxRun) {
       _set(false, now);
-      _restUntil = now + rest;
+      _restFrom = now;
       if (mode == PumpMode.manualOn) mode = PumpMode.auto;
       return;
     }
@@ -42,7 +69,7 @@ class WateringRules {
       case PumpMode.manualOn:
         if (resting(now)) {
           mode = PumpMode.auto;
-        } else if (pumpOn && runTime(now) >= manualFor) {
+        } else if (now - _manualFrom >= _manualFor) {
           _set(false, now);
           mode = PumpMode.auto;
         } else {
