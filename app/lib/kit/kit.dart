@@ -91,6 +91,9 @@ class AppScreen extends StatelessWidget {
                   ),
               ]),
             ),
+            // The main button stays above the keyboard, unless the screen is very low.
+            if (pinned.isNotEmpty && keyboard && MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom > 330)
+              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 8), child: SizedBox(width: double.infinity, child: pinned.first)),
             ?tabBar,
           ]),
         ]),
@@ -840,6 +843,7 @@ class _OtpState extends State<Otp> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
               onChanged: (v) {
                 setState(() {});
+                if (v.length == 6) _focus.unfocus();
                 widget.onChanged(v);
               },
             ),

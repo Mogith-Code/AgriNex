@@ -174,6 +174,17 @@ void main() {
   });
 
   group('Shared parts', () {
+    testWidgets('the main button stays above the keyboard', (tester) async {
+      await show(tester, 'F08');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Create account', findRichText: true).hitTestable(), findsNothing);
+      expect(tester.getRect(find.text('Sign in').hitTestable()).bottom, lessThan(956 - 336));
+      await tester.enterText(find.byKey(const Key('otp')), '123456');
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      await finish(tester);
+    });
     testWidgets('a status is always an icon and a word', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: Material(child: Column(children: [Status(Tone.good, 'Online'), Status(Tone.danger, 'Offline')]))));
       expect(find.byType(AppIcon), findsNWidgets(2));
