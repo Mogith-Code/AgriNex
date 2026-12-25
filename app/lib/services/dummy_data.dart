@@ -5,6 +5,12 @@ import 'models.dart';
 /// Used only while `AppConfig.dummyData` is true. Firestore replaces it later.
 class DummyData {
   DummyData._();
+  static const plan = [
+    PlanSeason('Maha 2026/27', 'Green gram', 'Adds nitrogen after potato', target: (35, 55)),
+    PlanSeason('Yala 2027', 'Maize', 'Uses the restored nitrogen', target: (45, 65)),
+    PlanSeason('Maha 2027/28', 'Potato', 'Returns after two different families', target: (40, 60)),
+  ];
+
   static const scans = [
     Scan('Potato Late Blight', 'Today · Field 1', 'Watching', Img.late, 'F50'),
     Scan('Early Blight', '20 Oct · Field 1', 'Expert reviewing', Img.early, 'F54'),

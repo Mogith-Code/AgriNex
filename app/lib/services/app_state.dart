@@ -47,7 +47,10 @@ class AppState extends ChangeNotifier {
   SoilReport report = const SoilReport();
   CropAdvice? advice;
   String openCrop = 'Green gram';
-  bool hasCropPlans = true;
+  bool hasCropPlans = AppConfig.dummyData;
+
+  /// The plan saved on F38. Null shows the sample plans.
+  List<PlanSeason>? savedPlan;
   Officer? officer;
   String visitDay = 'Sat 24', visitTime = '11:00 AM';
 
@@ -84,7 +87,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> analyseCrops() async {
-    advice = await services.crops.recommend(season: season, lastCrop: lastCrop, reading: device.reading, report: useReport ? report : null);
+    advice = await services.crops.recommend(season: season, lastCrop: lastCrop, reading: hasDevice ? device.reading : noReading, report: useReport ? report : null);
     notifyListeners();
   }
 

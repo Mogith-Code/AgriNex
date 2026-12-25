@@ -1,6 +1,7 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'dummy_services.dart';
+import 'http_crops.dart';
 import 'models.dart';
 import 'realtime_device.dart';
 
@@ -63,7 +64,9 @@ abstract class DeviceSetup {
 
 abstract class CropService {
   Future<CropAdvice> recommend({required String season, required String lastCrop, required Reading reading, SoilReport? report});
-  CropDetail detail(String crop);
+
+  /// Null when there is no advice for this crop yet.
+  CropDetail? detail(String crop);
 }
 
 abstract class LeafDoctorClassifier {
@@ -76,7 +79,7 @@ class Services {
         payments = payments ?? (AppConfig.dummyPayments ? DummyPayments() : _NotConnected()),
         device = device ?? (AppConfig.dummyDevice ? DummyDevice() : AppConfig.rtdbUrl.isEmpty ? _OfflineDevice() : RealtimeDevice(url: AppConfig.rtdbUrl, id: AppConfig.deviceId)),
         setup = setup ?? (AppConfig.dummyDevice ? DummySetup() : HttpDeviceSetup(AppConfig.deviceSetupUrl)),
-        crops = crops ?? (AppConfig.dummyModels ? DummyCrops() : _NotConnected()),
+        crops = crops ?? (AppConfig.dummyCrops ? DummyCrops() : HttpCrops(url: AppConfig.apiBaseUrl)),
         leaf = leaf ?? (AppConfig.dummyModels ? DummyLeafDoctor() : _NotConnected());
 
   final AuthService auth;
@@ -89,7 +92,7 @@ class Services {
 
 /// Used when a switch is `false` but the real service is not built yet.
 /// It fails with a clear message; it never shows dummy data as real.
-class _NotConnected implements AuthService, PaymentService, CropService, LeafDoctorClassifier {
+class _NotConnected implements AuthService, PaymentService, LeafDoctorClassifier {
   @override
   Future<void> sendCode(String phone) async => throw const NotConnectedException('Firebase sign-in');
   @override
@@ -97,16 +100,12 @@ class _NotConnected implements AuthService, PaymentService, CropService, LeafDoc
   @override
   Future<PaymentResult> pay({required String item, required int amount, required String method}) async => throw const NotConnectedException('PayHere');
   @override
-  Future<CropAdvice> recommend({required String season, required String lastCrop, required Reading reading, SoilReport? report}) async => throw const NotConnectedException('The crop model');
-  @override
-  CropDetail detail(String crop) => throw const NotConnectedException('The crop model');
-  @override
   Future<LeafResult> classify(String imagePath) async => throw const NotConnectedException('The Leaf Doctor model');
 }
 
 class _OfflineDevice extends DeviceService {
   @override
-  Reading get reading => const Reading(moisture: double.nan, ph: double.nan, soilTemp: double.nan, airTemp: double.nan, humidity: double.nan);
+  Reading get reading => noReading;
   @override
   bool get online => false;
   @override

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:agrinex_ui/agrinex_ui.dart';
+import 'dummy_data.dart';
 import 'models.dart';
 import 'services.dart';
 import 'watering_rules.dart';
@@ -134,7 +135,7 @@ class DummyCrops implements CropService {
       CropResult('Green gram', 92, Img.greenGram, ['Adds nitrogen after potato', 'Not affected by bacterial wilt', 'Suits your soil pH 6.4']),
       CropResult('Maize', 87, Img.maize, ['Different family from potato', 'Good for the Maha season']),
       CropResult('Beans', 81, Img.beans, ['Helps restore soil nitrogen', 'Good for Nuwara Eliya']),
-    ], avoid: ['Tomato', 'Chilli', 'Brinjal'], avoidReason: 'Same family as potato; they share soil diseases.');
+    ], avoid: ['Tomato', 'Chilli', 'Brinjal'], avoidReason: 'Same family as potato; they share soil diseases.', plan: DummyData.plan);
   }
 
   static const _fertilizer = [('Before planting', 'Compost', '1,000 kg'), ('At planting', 'TSP', '35 kg'), ('After 3 weeks', 'MOP', '15 kg')];

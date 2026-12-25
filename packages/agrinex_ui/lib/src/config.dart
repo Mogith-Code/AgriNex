@@ -24,8 +24,11 @@ class AppConfig {
   /// ESP32 device through the Realtime Database.
   static const bool dummyDevice = bool.fromEnvironment('DUMMY_DEVICE', defaultValue: useDummy);
 
-  /// Trained crop and Leaf Doctor models.
+  /// Leaf Doctor model, and crop advice unless DUMMY_CROPS says otherwise.
   static const bool dummyModels = bool.fromEnvironment('DUMMY_MODELS', defaultValue: useDummy);
+
+  /// Crop advice from the backend at [apiBaseUrl].
+  static const bool dummyCrops = bool.fromEnvironment('DUMMY_CROPS', defaultValue: dummyModels);
 
   /// Address of the Realtime Database, or of the local simulator (http://localhost:8200).
   static const String rtdbUrl = String.fromEnvironment('RTDB_URL');

@@ -46,6 +46,9 @@ class Reading {
         pump: pump ?? this.pump, mode: mode ?? this.mode, litresToday: litresToday ?? this.litresToday, pumpRuns: pumpRuns ?? this.pumpRuns, fault: fault ?? this.fault, target: target ?? this.target);
 }
 
+/// No sensor has a value.
+const noReading = Reading(moisture: double.nan, ph: double.nan, soilTemp: double.nan, airTemp: double.nan, humidity: double.nan);
+
 class SoilReport {
   const SoilReport({this.n = 18, this.p = 24, this.k = 110, this.ph = 6.4, this.ec = 0.8, this.date = '19 Oct 2026', this.lab = 'HORDI'});
   final double n, p, k, ph, ec;
@@ -54,13 +57,26 @@ class SoilReport {
 
 class CropResult {
   const CropResult(this.name, this.score, this.image, this.reasons);
-  final String name, image;
+  final String name;
+
+  /// Null when there is no photo of this crop.
+  final String? image;
   final int score;
   final List<String> reasons;
 }
 
+/// One season of a rotation plan (F38).
+class PlanSeason {
+  const PlanSeason(this.season, this.crop, this.reason, {required this.target});
+  final String season, crop, reason;
+
+  /// Soil moisture this crop likes.
+  final (int, int) target;
+}
+
 class CropAdvice {
-  const CropAdvice({required this.crops, required this.avoid, required this.avoidReason, required this.source});
+  const CropAdvice({required this.crops, required this.avoid, required this.avoidReason, required this.source, this.plan = const []});
+  final List<PlanSeason> plan;
   final List<CropResult> crops;
   final List<String> avoid;
   final String avoidReason;
@@ -70,9 +86,11 @@ class CropAdvice {
 }
 
 class CropDetail {
-  const CropDetail({required this.days, required this.water, required this.returns, required this.helps, required this.fertilizer, required this.tips});
+  const CropDetail({required this.days, required this.water, required this.returns, required this.helps, required this.fertilizer, required this.tips, this.watch = const []});
   final String days, water, returns, tips;
-  final List<String> helps;
+
+  /// What does not fit well.
+  final List<String> helps, watch;
   final List<(String, String, String)> fertilizer;
 }
 
