@@ -90,7 +90,8 @@ def test_token_of_another_project_is_refused(locked, monkeypatch):
 def test_every_v1_route_is_protected(locked):
     for path, item in locked.get("/openapi.json").json()["paths"].items():
         for method in item:
-            if path.startswith("/v1/"):
+            # PayHere cannot sign in. Its messages are checked by signature (test_payments.py).
+            if path.startswith("/v1/") and path != "/v1/payments/payhere/notify":
                 assert locked.request(method, path, json={}).status_code == 401, path
 
 

@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import scans
+from . import notices, payments, scans
 from . import schemas as s
 from . import weather
 from .auth import signed_in
@@ -104,5 +104,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Rain for the next 7 days."""
         return weather.forecast(lat, lng)
 
-    api.include_router(scans.routes(scans.MemoryStore() if settings.dummy_auth else None))
+    # The stores below live in memory, only for development. Firestore replaces them.
+    dev = settings.dummy_auth
+    messages = notices.Notices(notices.Fcm(settings.firebase_project) if settings.push else None) if dev else None
+    api.include_router(scans.routes(scans.MemoryStore() if dev else None, messages))
+    api.include_router(payments.routes(settings, payments.Accounts() if dev else None, messages))
+    api.include_router(notices.routes(messages))
     return api
