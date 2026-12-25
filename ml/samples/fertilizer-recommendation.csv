@@ -1,0 +1,32 @@
+# SAMPLE - not real data. Made-up rows to test the training code only.
+Temperature,Humidity,Moisture,Soil Type,Crop Type,Nitrogen,Potassium,Phosphorous,Fertilizer Name
+20,50,64,Sandy,Paddy,38,3,3,Urea
+24,51,61,Clayey,Pulses,34,2,6,Urea
+29,74,46,Clayey,Pulses,39,3,1,Urea
+28,57,34,Loamy,Pulses,34,9,3,Urea
+21,64,38,Loamy,Pulses,36,0,1,Urea
+24,71,60,Sandy,Maize,36,1,4,Urea
+28,64,34,Loamy,Maize,37,0,4,Urea
+33,68,25,Loamy,Pulses,40,7,3,Urea
+27,71,29,Sandy,Maize,38,9,1,Urea
+22,53,30,Sandy,Pulses,34,7,6,Urea
+33,57,60,Loamy,Paddy,15,0,36,DAP
+32,65,51,Clayey,Paddy,15,2,36,DAP
+26,53,53,Clayey,Maize,12,7,39,DAP
+34,70,47,Clayey,Pulses,16,5,34,DAP
+25,58,35,Loamy,Paddy,13,9,34,DAP
+20,58,30,Loamy,Maize,12,9,36,DAP
+26,60,49,Loamy,Pulses,10,1,36,DAP
+27,66,42,Clayey,Paddy,15,2,36,DAP
+27,62,34,Sandy,Pulses,14,6,39,DAP
+33,56,50,Loamy,Maize,16,5,36,DAP
+22,69,60,Sandy,Pulses,17,3,16,17-17-17
+25,67,54,Clayey,Maize,18,1,16,17-17-17
+34,64,32,Sandy,Pulses,13,9,17,17-17-17
+31,51,52,Clayey,Paddy,14,3,18,17-17-17
+22,68,26,Loamy,Pulses,17,1,17,17-17-17
+33,74,30,Clayey,Paddy,17,7,15,17-17-17
+32,56,59,Sandy,Pulses,13,9,15,17-17-17
+21,72,63,Loamy,Pulses,16,5,12,17-17-17
+29,56,40,Clayey,Maize,13,5,16,17-17-17
+20,65,49,Sandy,Maize,13,2,16,17-17-17
