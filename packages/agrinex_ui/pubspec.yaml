@@ -1,0 +1,24 @@
+name: agrinex_ui
+description: Shared AgriNex design tokens, icons, brand assets and the dummy/real switch.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.12.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_svg: ^2.0.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  assets:
+    - assets/brand/
+    - assets/crops/
+    - assets/leaves/
+    - assets/people/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
