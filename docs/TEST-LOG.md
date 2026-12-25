@@ -1,5 +1,32 @@
 # Test log
 
+## Phase 3 – Right Crop (25 December 2026)
+
+| Check | Result |
+|---|---|
+| Backend tests | 50 passed, 4 skipped (see below) |
+| App tests | 305 passed (5 for the real crop service) |
+| Simulated device → app → backend | Advice from device readings and from a soil report, crop detail, rotation plan and saving work |
+| Saving a plan | The simulated device took the new watering target, 35–55% |
+| Backend switched off | The app goes back and shows a clear message |
+| Rain forecast from Open-Meteo | Works |
+
+What is real: the ranking and rotation rules, and the fertilizer amounts (Department of Agriculture pages). What is not: no trained model. The app shows "Demo result".
+
+### Not tested yet
+
+- The training scripts from start to end. Windows Application Control blocks scikit-learn and SHAP on this PC, so 4 tests are skipped. Run them in Colab. Column checks and loading model files were tested.
+- A real Firebase sign-in token, the Docker image and Cloud Run.
+
+### To decide or check with the team
+
+- Green gram: the design puts it first for Nuwara Eliya. The Department of Agriculture says it likes 25–35 °C and the dry and intermediate zones. The backend ranks it lower when the air is cool.
+- The admin sample rules differ a little from the Department pages (potato pH 5.2–6.5 against 5.5–6.6, green gram 6.0–7.5 against 6–7, cabbage 6.0–7.5 against 6–6.5). The backend uses the Department values.
+- Air temperature is one reading, so advice asked at noon can differ from advice at night. A daily average from the device history would be better.
+- "Expected return" shows "–" in real mode. There is no price data.
+- The design has no photos of potato, carrot, cabbage, leeks and tomato. The app shows a plant icon.
+- The soil photo upload (F32) still shows sample values.
+
 ## Phase 2 – Device link (25 December 2026)
 
 | Check | Result |

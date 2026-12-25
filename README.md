@@ -11,7 +11,8 @@ Smart crop advice, watering and leaf checks for farmers in Sri Lanka. The full b
 | `tool` | Device simulator, test runner for the browser and the Figma design check |
 | `docs` | [Test log](docs/TEST-LOG.md) |
 | `firmware` | ESP32 field device, see [firmware/README.md](firmware/README.md) |
-| `backend`, `ml` | Empty for now, built in later phases |
+| `backend` | FastAPI service, see [backend/README.md](backend/README.md) |
+| `ml` | Training code, waits for the datasets, see [ml/README.md](ml/README.md) |
 
 ## Run it
 
@@ -44,7 +45,7 @@ Demo payment: Card works, Mobile wallet fails, so both result screens can be sho
 flutter run --dart-define=DUMMY_AUTH=false
 ```
 
-Only the field device is connected so far. Any other switch set to `false` shows a "not connected" message, never made-up data.
+The field device and crop advice are connected so far. Any other switch set to `false` shows a "not connected" message, never made-up data.
 
 ## Live device without hardware
 
@@ -61,6 +62,16 @@ flutter run -d chrome --dart-define=DUMMY_DEVICE=false --dart-define=RTDB_URL=ht
 ```
 
 With Firebase later, only `RTDB_URL` changes to the project's address, and the sign-in token is added.
+
+## Real crop advice
+
+Start the backend with `python tool/run_api.py`, then start the app with:
+
+```powershell
+flutter run -d chrome --dart-define=DUMMY_CROPS=false
+```
+
+On an Android emulator add `--dart-define=API_BASE_URL=http://10.0.2.2:8000`.
 
 ## Tests
 
