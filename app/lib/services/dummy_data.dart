@@ -1,4 +1,5 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
+import 'account.dart';
 import 'models.dart';
 
 /// SAMPLE DATA – not real people, payments or readings.
@@ -18,6 +19,26 @@ class DummyData {
     Scan('Healthy leaf', '5 Oct · Field 1', 'Treated', Img.healthy, 'F51'),
     Scan('Leaf spot', '1 Oct · Field 1', 'Watching', Img.spot, 'F52'),
   ];
+  /// "Today" in the design.
+  static final today = DateTime(2026, 10, 22);
+  static Payment _paid(DateTime d, String receipt, {bool ok = true}) => Payment(
+      id: receipt, plan: 'Smart Farm', amount: 1500, at: d, ok: ok, receipt: ok ? receipt : '', ref: 'PH-839201847', method: 'Card ending 4821', from: d, to: addMonths(d, 1));
+  static List<Payment> get payments => [
+        _paid(DateTime(2026, 10, 19), 'AGR-104829'),
+        _paid(DateTime(2026, 9, 19), 'AGR-104512'),
+        _paid(DateTime(2026, 8, 20), 'AGR-104207'),
+        _paid(DateTime(2026, 8, 19), 'failed', ok: false),
+        _paid(DateTime(2026, 7, 19), 'AGR-103876'),
+      ];
+  static List<Notice> get notices => [
+        Notice('offline-garden', NoticeType.offline, 'Device offline', 'Home garden', DateTime(2026, 10, 22, 9, 40), 'F28'),
+        Notice('humid-2026-10-22', NoticeType.disease, 'High humidity: fungal disease risk', 'Field 1', DateTime(2026, 10, 22, 8, 20), 'F21'),
+        Notice('water-sample', NoticeType.watering, 'Watering finished: 35 L used', 'Field 1', DateTime(2026, 10, 22, 6, 10), 'F22'),
+        Notice('dry-2026-10-22', NoticeType.soil, 'Soil moisture low in Field 1', 'Field 1', DateTime(2026, 10, 22, 5, 58), 'F27', read: true),
+        Notice('scan-sample', NoticeType.expert, 'Answer from an agriculture expert', 'Potato Early Blight', DateTime(2026, 10, 21, 15), 'F54'),
+        Notice('report-sample', NoticeType.report, 'Your soil report is ready', 'Renujaan Ravichandran', DateTime(2026, 10, 20), 'F45', read: true),
+        Notice('pay-AGR-104829', NoticeType.payment, 'Payment received: LKR 1,500', 'Smart Farm', DateTime(2026, 10, 19), 'F64', read: true),
+      ];
   static const officers = [
     Officer('Renujaan Ravichandran', 'Nuwara Eliya', 'Sat 24 Oct', Img.renujaan, '4.8', 86),
     Officer('Kasun Perera', 'Kandapola', 'Mon 26 Oct', Img.kasun, '4.6', 54),

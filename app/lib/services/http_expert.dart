@@ -7,11 +7,12 @@ import 'services.dart';
 
 /// Sends leaf photos to the expert team and brings their answers back.
 class HttpExpert implements ExpertService {
-  HttpExpert({required this.url, http.Client? client, this.headers = const {}}) : _http = client ?? http.Client();
+  HttpExpert({required this.url, http.Client? client, this.headers = _none}) : _http = client ?? http.Client();
   final String url;
 
   /// The sign-in token, or the development user.
-  final Map<String, String> headers;
+  final Future<Map<String, String>> Function() headers;
+  static Future<Map<String, String>> _none() async => const {};
   final http.Client _http;
   static const _wait = Duration(seconds: 25);
 
@@ -26,7 +27,7 @@ class HttpExpert implements ExpertService {
     return jsonDecode(utf8.decode(r.bodyBytes));
   }
 
-  Future<Object?> _post(String path, Object body) => _call(() => _http.post(Uri.parse('$url$path'), headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode(body)));
+  Future<Object?> _post(String path, Object body) => _call(() async => _http.post(Uri.parse('$url$path'), headers: {...await headers(), 'Content-Type': 'application/json'}, body: jsonEncode(body)));
 
   @override
   Future<String?> ask(LeafResult? r, Uint8List photo, {required String field, required String farmer, required String district}) async {
@@ -48,7 +49,7 @@ class HttpExpert implements ExpertService {
 
   @override
   Future<List<ExpertCase>> cases() async {
-    final v = await _call(() => _http.get(Uri.parse('$url/v1/scans'), headers: headers));
+    final v = await _call(() async => _http.get(Uri.parse('$url/v1/scans'), headers: await headers()));
     return [
       for (final s in (v! as List).cast<Map<String, dynamic>>())
         ExpertCase(
@@ -65,7 +66,7 @@ class HttpExpert implements ExpertService {
 
   @override
   Future<Uint8List> photo(String id) async {
-    final r = await _http.get(Uri.parse('$url/v1/scans/$id/photo'), headers: headers).timeout(_wait);
+    final r = await _http.get(Uri.parse('$url/v1/scans/$id/photo'), headers: await headers()).timeout(_wait);
     if (r.statusCode != 200) throw const ApiException('The photo could not be loaded.');
     return r.bodyBytes;
   }

@@ -1,7 +1,10 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+import 'account.dart';
 import 'dummy_services.dart';
+import 'firebase_services.dart';
+import 'http_account.dart';
 import 'http_crops.dart';
 import 'http_expert.dart';
 import 'leaf_model.dart';
@@ -15,12 +18,49 @@ import 'realtime_device.dart';
 abstract class AuthService {
   Future<void> sendCode(String phone);
 
+  /// True when the phone network proved the number, so no code is needed.
+  bool get verifiedByPhone => false;
+
   /// Returns the account role, or null when the code is wrong.
   Future<Role?> verify(String phone, String code);
+
+  /// The person who is still signed in on this phone. Null = ask to sign in.
+  Future<(String phone, Role role)?> restore();
+  Future<void> signOut();
+
+  /// The Firebase sign-in token. Null with the dummy sign-in.
+  Future<String?> token();
+
+  /// Tells our backend who is calling.
+  Future<Map<String, String>> headers();
 }
 
 abstract class PaymentService {
-  Future<PaymentResult> pay({required String item, required int amount, required String method});
+  /// True when the farmer pays on a page outside the app.
+  bool get opensPage => false;
+  Future<PaymentResult> pay({required String item, required int amount, required String method, bool yearly = false, required Payer payer});
+
+  /// The farmer does not want to wait for the payment page any longer.
+  void stopWaiting() {}
+
+  /// The plan and payments on the server. Null = the app keeps them itself (dummy).
+  Future<PlanInfo?> plan() async => null;
+  Future<List<Payment>?> history() async => null;
+  Future<void> cancelPlan() async {}
+}
+
+abstract class NoticeService {
+  Future<List<Notice>> fetch();
+  Future<void> markRead(List<String> ids);
+
+  /// This phone gets push messages of these types.
+  Future<void> register(String token, Iterable<NoticeType> alerts);
+  Future<void> forget(String token);
+}
+
+abstract class PushService {
+  /// Asks for permission. Returns the address of this phone, or null.
+  Future<String?> start({required VoidCallback onMessage, required void Function(String id) onOpen, required void Function(String token) onNewToken});
 }
 
 abstract class DeviceService extends ChangeNotifier {
@@ -98,16 +138,24 @@ abstract class ExpertService {
 typedef Gallery = Future<XFile?> Function();
 
 class Services {
-  Services({AuthService? auth, PaymentService? payments, DeviceService? device, DeviceSetup? setup, CropService? crops, LeafDoctorClassifier? leaf, ExpertService? expert, Gallery? gallery})
-      : auth = auth ?? (AppConfig.dummyAuth ? DummyAuth() : _NotConnected()),
-        payments = payments ?? (AppConfig.dummyPayments ? DummyPayments() : _NotConnected()),
-        device = device ?? (AppConfig.dummyDevice ? DummyDevice() : AppConfig.rtdbUrl.isEmpty ? _OfflineDevice() : RealtimeDevice(url: AppConfig.rtdbUrl, id: AppConfig.deviceId)),
-        setup = setup ?? (AppConfig.dummyDevice ? DummySetup() : HttpDeviceSetup(AppConfig.deviceSetupUrl)),
-        crops = crops ?? (AppConfig.dummyCrops ? DummyCrops() : HttpCrops(url: AppConfig.apiBaseUrl)),
-        leaf = leaf ?? (AppConfig.dummyLeaf ? DummyLeafDoctor() : LiteRtLeafDoctor()),
-        // The sign-in token replaces the development user together with the real sign-in.
-        expert = expert ?? (AppConfig.dummyExpert ? DummyExpert() : HttpExpert(url: AppConfig.apiBaseUrl, headers: {if (AppConfig.dummyAuth) 'X-Dev-User': 'farmer-1'})),
-        gallery = gallery ?? (() => ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false));
+  Services._(this.auth, this.payments, this.device, this.setup, this.crops, this.leaf, this.expert, this.gallery, this.notices, this.push);
+  factory Services({AuthService? auth, PaymentService? payments, DeviceService? device, DeviceSetup? setup, CropService? crops, LeafDoctorClassifier? leaf, ExpertService? expert, Gallery? gallery, NoticeService? notices, PushService? push}) {
+    const api = AppConfig.apiBaseUrl;
+    final a = auth ?? (AppConfig.dummyAuth ? DummyAuth() : FirebaseSignIn());
+    return Services._(
+      a,
+      payments ?? (AppConfig.dummyPayments ? DummyPayments() : HttpPayments(url: api, headers: a.headers)),
+      device ?? (AppConfig.dummyDevice ? DummyDevice() : AppConfig.rtdbUrl.isEmpty ? _OfflineDevice() : RealtimeDevice(url: AppConfig.rtdbUrl, id: AppConfig.deviceId, token: a.token)),
+      setup ?? (AppConfig.dummyDevice ? DummySetup() : HttpDeviceSetup(AppConfig.deviceSetupUrl)),
+      crops ?? (AppConfig.dummyCrops ? DummyCrops() : HttpCrops(url: api, token: a.token)),
+      leaf ?? (AppConfig.dummyLeaf ? DummyLeafDoctor() : LiteRtLeafDoctor()),
+      expert ?? (AppConfig.dummyExpert ? DummyExpert() : HttpExpert(url: api, headers: a.headers)),
+      gallery ?? (() => ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false)),
+      notices ?? (AppConfig.dummyNotices ? DummyNotices() : HttpNotices(url: api, headers: a.headers)),
+      // Push messages need Firebase, so they start together with the real sign-in.
+      push ?? (AppConfig.dummyNotices || AppConfig.dummyAuth ? DummyPush() : FirebasePush()),
+    );
+  }
 
   final AuthService auth;
   final PaymentService payments;
@@ -117,17 +165,8 @@ class Services {
   final LeafDoctorClassifier leaf;
   final ExpertService expert;
   final Gallery gallery;
-}
-
-/// Used when a switch is `false` but the real service is not built yet.
-/// It fails with a clear message; it never shows dummy data as real.
-class _NotConnected implements AuthService, PaymentService {
-  @override
-  Future<void> sendCode(String phone) async => throw const NotConnectedException('Firebase sign-in');
-  @override
-  Future<Role?> verify(String phone, String code) async => throw const NotConnectedException('Firebase sign-in');
-  @override
-  Future<PaymentResult> pay({required String item, required int amount, required String method}) async => throw const NotConnectedException('PayHere');
+  final NoticeService notices;
+  final PushService push;
 }
 
 class _OfflineDevice extends DeviceService {

@@ -15,7 +15,7 @@ class AppConfig {
   /// Firebase phone OTP sign-in.
   static const bool dummyAuth = bool.fromEnvironment('DUMMY_AUTH', defaultValue: useDummy);
 
-  /// PayHere checkout.
+  /// PayHere checkout through the backend at [apiBaseUrl].
   static const bool dummyPayments = bool.fromEnvironment('DUMMY_PAYMENTS', defaultValue: useDummy);
 
   /// Cloud Firestore data.
@@ -35,6 +35,9 @@ class AppConfig {
 
   /// "Ask an expert" through the backend at [apiBaseUrl].
   static const bool dummyExpert = bool.fromEnvironment('DUMMY_EXPERT', defaultValue: useDummy);
+
+  /// `false` = notifications from the backend, and push messages when the sign-in is real too.
+  static const bool dummyNotices = bool.fromEnvironment('DUMMY_NOTICES', defaultValue: useDummy);
 
   /// Crop advice from the backend at [apiBaseUrl].
   static const bool dummyCrops = bool.fromEnvironment('DUMMY_CROPS', defaultValue: dummyModels);

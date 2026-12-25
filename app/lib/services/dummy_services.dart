@@ -2,32 +2,69 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:agrinex_ui/agrinex_ui.dart';
+import 'account.dart';
 import 'dummy_data.dart';
 import 'models.dart';
 import 'services.dart';
 import 'watering_rules.dart';
 
 /// DUMMY sign-in. The code is always 123456. The officer's number opens the officer app.
-class DummyAuth implements AuthService {
+class DummyAuth extends AuthService {
   static const code = '123456';
-  static const officerPhone = '712345678';
+  static const farmerPhone = '771234567', officerPhone = '712345678';
+  String _phone = farmerPhone;
   @override
   Future<void> sendCode(String phone) => Future.delayed(const Duration(milliseconds: 400));
   @override
   Future<Role?> verify(String phone, String code) async {
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (code != DummyAuth.code) return null;
-    return phone.replaceAll(RegExp(r'\D'), '').endsWith(officerPhone) ? Role.officer : Role.farmer;
+    return as(phone);
   }
+
+  /// Signs in without a code.
+  Role as(String phone) {
+    _phone = phone.replaceAll(RegExp(r'\D'), '');
+    return _phone.endsWith(officerPhone) ? Role.officer : Role.farmer;
+  }
+
+  /// The app itself remembers the dummy session.
+  @override
+  Future<(String, Role)?> restore() async => null;
+  @override
+  Future<void> signOut() async => _phone = farmerPhone;
+  @override
+  Future<String?> token() async => null;
+
+  /// A made-up name for the development backend, not the phone number.
+  @override
+  Future<Map<String, String>> headers() async => {'X-Dev-User': _phone.endsWith(farmerPhone) ? 'farmer-1' : 'farmer-${_phone.codeUnits.fold(7, (a, c) => (a * 31 + c) % 1000003)}'};
 }
 
 /// DUMMY checkout. Card is accepted; mobile wallet is declined, so both screens can be shown.
-class DummyPayments implements PaymentService {
+class DummyPayments extends PaymentService {
   @override
-  Future<PaymentResult> pay({required String item, required int amount, required String method}) async {
+  Future<PaymentResult> pay({required String item, required int amount, required String method, bool yearly = false, required Payer payer}) async {
     await Future<void>.delayed(const Duration(milliseconds: 700));
-    return method == 'Card' ? const PaymentResult(true, receipt: 'AGR-104829') : const PaymentResult(false);
+    return method == 'Card' ? const PaymentResult(true) : PaymentResult(false, reason: '$method was declined');
   }
+}
+
+/// The app makes its own notifications; nothing comes from a server.
+class DummyNotices implements NoticeService {
+  @override
+  Future<List<Notice>> fetch() async => const [];
+  @override
+  Future<void> markRead(List<String> ids) async {}
+  @override
+  Future<void> register(String token, Iterable<NoticeType> alerts) async {}
+  @override
+  Future<void> forget(String token) async {}
+}
+
+class DummyPush implements PushService {
+  @override
+  Future<String?> start({required void Function() onMessage, required void Function(String id) onOpen, required void Function(String token) onNewToken}) async => null;
 }
 
 /// DUMMY Wi-Fi setup. Every password works.

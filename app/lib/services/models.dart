@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'account.dart';
 enum Role { farmer, officer }
 
 /// Text for a sensor value. A missing value (NaN) is shown as a dash, never as a number.
@@ -137,9 +138,17 @@ class Scan {
 }
 
 class PaymentResult {
-  const PaymentResult(this.ok, {this.receipt = ''});
+  const PaymentResult(this.ok, {this.payment, this.reason = '', this.unsure = false});
   final bool ok;
-  final String receipt;
+
+  /// The payment as the server wrote it. Null with the dummy checkout.
+  final Payment? payment;
+
+  /// Why it failed.
+  final String reason;
+
+  /// True when the bank may still take the money.
+  final bool unsure;
 }
 
 class Plan {
