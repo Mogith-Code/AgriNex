@@ -70,6 +70,7 @@ export class FieldDevice {
       const c = this.db.get(`devices/${this.id}/commands`);
       if (c) changed = ['done', 'old'].includes(r.command(c, Date.now(), now));
     }
+    r.clock(Date.now());
     if (r.tick(now)) { changed = true; this.switched(now); }
     if (r.fault() !== this.wasFault) { this.wasFault = r.fault(); changed = true; }
     this.record();
@@ -94,7 +95,7 @@ export class FieldDevice {
     this.db.set(`devices/${this.id}/live`, {
       ...(r.hasMoisture() ? { moisture: one(r.moisture()) } : {}), ph: 6.4, soilTemp: 21, ...(this.dht ? { airTemp: 24, humidity: 78 } : {}),
       litresToday: one(r.litres()), runLitres: one(r.runLitres()), runFrom: one(r.startMoisture()), leftSec: Math.round(r.left(now) / 1000), pumpRuns: r.runs(), rssi: -58,
-      pump: !!r.pump(), resting: !!r.resting(), fault: !!r.fault(), mode: modes[r.mode()], target: [r.low(), r.high()], firmware: '2.0.0', simulated: true, cmd: r.lastCommand(), ts: Date.now(),
+      pump: !!r.pump(), resting: !!r.resting(), fault: !!r.fault(), mode: modes[r.mode()], target: [r.low(), r.high()], firmware: '2.1.0', simulated: true, ...(r.lessUntil() ? { lessUntil: r.lessUntil() } : {}), cmd: r.lastCommand(), ts: Date.now(),
     });
     for (const h of this.queue.splice(0)) this.db.set(`devices/${this.id}/history/${h.start}`, { ...(h.n ? { moisture: one(h.sum / h.n) } : {}), ph: 6.4, soilTemp: 21, airTemp: 24, humidity: 78, litres: one(h.litres), ...(h.runs.length ? { runs: h.runs } : {}) });
   }
@@ -131,7 +132,7 @@ export async function startServer({ port = 8200, speed = 1, tick = 500 } = {}) {
 
       // Wi-Fi setup pages, the same as on the device
       if (url.pathname === '/networks') return send(200, [{ ssid: 'Mogith_Home', rssi: -48 }, { ssid: 'Dialog 4G', rssi: -63 }, { ssid: 'Farm_Office', rssi: -79 }]);
-      if (url.pathname === '/status') return send(200, { id: device.id, firmware: '2.0.0', connected: !!device.wifi });
+      if (url.pathname === '/status') return send(200, { id: device.id, firmware: '2.1.0', connected: !!device.wifi });
       if (url.pathname === '/wifi' && req.method === 'POST') {
         const f = new URLSearchParams(text), ssid = f.get('ssid') ?? '', pass = f.get('pass') ?? '';
         if (!ssid || (pass && pass.length < 8)) return send(400, { ok: false });

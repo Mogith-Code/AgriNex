@@ -18,6 +18,10 @@ class WateringRules {
   static const rest = Duration(minutes: 10);
 
   int min, max;
+
+  /// "Less water": the target is 10 points lower.
+  bool less = false;
+  int get _lower => !less ? 0 : (min - 5).clamp(0, 10);
   PumpMode mode = PumpMode.auto;
   bool pumpOn = false;
   int runs = 0;
@@ -78,8 +82,8 @@ class WateringRules {
       case PumpMode.manualOff:
         _set(false, now);
       case PumpMode.auto:
-        if (!pumpOn && moisture < min && !resting(now)) _set(true, now);
-        if (pumpOn && moisture >= max) _set(false, now);
+        if (!pumpOn && moisture < min - _lower && !resting(now)) _set(true, now);
+        if (pumpOn && moisture >= max - _lower) _set(false, now);
     }
   }
 }
