@@ -321,7 +321,7 @@ class _SoilToday extends StatelessWidget {
         Row(children: [
           Text('Your soil today', style: T.headline.c(C.white)),
           hgap(8),
-          Expanded(child: Text(report ? '${app.report.lab} report · ${app.report.date}' : 'Device AGX-2041 · 2 min ago', style: T.caption.c(white80), textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Text(report ? '${app.report.lab} report · ${app.report.date}' : 'Device ${AppConfig.deviceId} · ${lastSeenText()}', style: T.caption.c(white80), textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis)),
         ]),
         gap(12),
         Row(
@@ -363,7 +363,7 @@ class _CropCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Stack(children: [
-                Photo(crop.image, width: 112, height: 112, label: '${crop.name} crop'),
+                _CropPhoto(crop.name, crop.image, width: 112, height: 112),
                 Positioned(left: 8, top: 8, child: Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(color: C.lime, shape: BoxShape.circle), child: Text('$rank', style: T.foot))),
               ]),
               Expanded(
@@ -391,21 +391,38 @@ class _CropCard extends StatelessWidget {
       );
 }
 
+/// The crop's photo, or a soft tile when the design has no photo of it.
+class _CropPhoto extends StatelessWidget {
+  const _CropPhoto(this.name, this.image, {required this.width, required this.height, this.radius = 0});
+  final String name;
+  final String? image;
+  final double width, height, radius;
+  @override
+  Widget build(BuildContext context) => image != null
+      ? Photo(image!, width: width, height: height, radius: radius, label: '$name crop')
+      : Container(width: width, height: height, alignment: Alignment.center, decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(radius)), child: AppIcon(Ic.seedling, size: height * .4, color: C.mid));
+}
+
 Widget _detail(BuildContext context) {
   final d = app.services.crops.detail(app.openCrop);
+  if (d == null) {
+    return AppScreen(nav: NavBar(title: app.openCrop), pinned: [Button('Get crop advice', onTap: () => reset(context, 'F29'))], children: const [Note('Get crop advice first to see this crop.')]);
+  }
   final match = [...?app.advice?.crops].where((c) => c.name == app.openCrop).firstOrNull;
-  final image = match?.image ?? switch (app.openCrop) { 'Maize' => Img.maize, 'Beans' => Img.beans, _ => Img.greenGram };
+  final image = match?.image ?? switch (app.openCrop) { 'Maize' => Img.maize, 'Beans' => Img.beans, 'Green gram' => Img.greenGram, _ => null };
   Widget fact(Ic i, String v, String l) => Expanded(
       child: AppCard(pad: const EdgeInsets.symmetric(horizontal: 4, vertical: 12), child: Column(children: [AppIcon(i, size: 22, color: C.teal), gap(4), FittedBox(child: Text(v, style: T.headline)), Text(l, style: T.caption.ink2)])));
   return AppScreen(nav: NavBar(title: app.openCrop), children: [
     Stack(children: [
-      Photo(image, width: double.infinity, height: 224, radius: 16, label: '${app.openCrop} crop'),
+      _CropPhoto(app.openCrop, image, width: double.infinity, height: 224, radius: 16),
       if (match != null) Positioned(left: 12, bottom: 12, child: Status(Tone.on, '${match.score}% match')),
     ]),
     gap(16),
     Row(children: [fact(Ic.calendar, d.days, 'Growing'), hgap(8), fact(Ic.droplet, d.water, 'Water need'), hgap(8), fact(Ic.money, d.returns, 'Expected return')]),
     const SectionTitle('Why it helps your field'),
     CheckList(d.helps),
+    // Not in Figma: honest points that do not fit, from the real advice only.
+    for (final w in d.watch) Padding(padding: const EdgeInsets.only(top: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const AppIcon(Ic.alert, size: 20, color: C.warn), hgap(12), Expanded(child: Text(w, style: T.body))])),
     gap(24),
     AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -423,6 +440,7 @@ Widget _detail(BuildContext context) {
           ),
       ]),
     ),
+    if (app.advice != null && app.advice!.source != 'demo') Padding(padding: const EdgeInsets.only(top: 12), child: Text('Amounts from the Department of Agriculture. Ask your officer to adjust them to your soil test.', style: T.foot.ink2)),
     const SectionTitle('Planting tips'),
     Text(d.tips, style: T.body.ink2),
     gap(24),
@@ -439,44 +457,55 @@ class _Rotation extends StatefulWidget {
 
 class _RotationState extends State<_Rotation> {
   bool _targets = true;
-  static const _rows = [('Maha 2026/27', 'Green gram', 'Adds nitrogen after potato', Ic.seedling), ('Yala 2027', 'Maize', 'Uses the restored nitrogen', Ic.grain), ('Maha 2027/28', 'Potato', 'Returns after two different families', Ic.leaf)];
+  List<PlanSeason> get _plan => app.advice?.plan ?? app.savedPlan ?? (AppConfig.dummyCrops ? DummyData.plan : const []);
+  static Ic _icon(String crop) => switch (crop) { 'Maize' => Ic.grain, 'Potato' => Ic.leaf, _ => Ic.seedling };
   @override
-  Widget build(BuildContext context) => AppScreen(
+  Widget build(BuildContext context) {
+    final plan = _plan;
+    if (plan.isEmpty) {
+      return AppScreen(nav: const NavBar(title: '3-season rotation'), pinned: [Button('Get crop advice', onTap: () => reset(context, 'F29'))], children: const [Note('Get crop advice first. We make the plan from it.')]);
+    }
+    return AppScreen(
         nav: const NavBar(title: '3-season rotation'),
         pinned: [
           Button('Save plan', onTap: () {
-            if (_targets && app.hasDevice) app.device.setTarget(35, 55);
-            app.update(() => app.hasCropPlans = true);
+            if (_targets && app.hasDevice) app.device.setTarget(plan.first.target.$1, plan.first.target.$2);
+            app.update(() {
+              app.hasCropPlans = true;
+              if (app.advice != null && app.advice!.source != 'demo') app.savedPlan = plan;
+            });
             open(context, 'F39');
           }),
         ],
         children: [
           Text('A simple plan to improve soil and break disease cycles.', style: T.body.ink2),
           gap(24),
-          for (var i = 0; i < 3; i++)
+          for (var i = 0; i < plan.length; i++)
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Column(children: [
                 Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: i == 0 ? C.lime : C.forest, shape: BoxShape.circle), child: Text('${i + 1}', style: T.headline.c(i == 0 ? C.forest : C.white))),
-                if (i < 2) Container(width: 2, height: 64, color: C.line),
+                if (i < plan.length - 1) Container(width: 2, height: 64, color: C.line),
               ]),
               hgap(16),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 24),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Season ${i + 1} · ${_rows[i].$1}', style: T.foot.ink2), gap(4), Text(_rows[i].$2, style: T.title2), gap(4), Text(_rows[i].$3, style: T.sub.ink2)]),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Season ${i + 1} · ${plan[i].season}', style: T.foot.ink2), gap(4), Text(plan[i].crop, style: T.title2), gap(4), Text(plan[i].reason, style: T.sub.ink2)]),
                 ),
               ),
-              IconTile(_rows[i].$4, size: 44),
+              IconTile(_icon(plan[i].crop), size: 44),
             ]),
           Group(children: [
-            AppRow(title: 'Set watering targets', titleStyle: T.headline, subtitle: app.hasDevice ? 'Use Green gram settings on your device' : 'Needs a device', trailing: Toggle(_targets && app.hasDevice, label: 'Set watering targets', onChanged: app.hasDevice ? (v) => setState(() => _targets = v) : null)),
+            AppRow(title: 'Set watering targets', titleStyle: T.headline, subtitle: app.hasDevice ? 'Use ${plan.first.crop} settings on your device' : 'Needs a device', trailing: Toggle(_targets && app.hasDevice, label: 'Set watering targets', onChanged: app.hasDevice ? (v) => setState(() => _targets = v) : null)),
           ]),
         ],
       );
+  }
 }
 
 Widget _plans(BuildContext context) {
-  const crops = ['Green gram', 'Maize', 'Potato'];
+  final saved = app.savedPlan;
+  final crops = [for (final p in saved ?? DummyData.plan) p.crop];
   return AppScreen(
     nav: const NavBar(title: 'My plans'),
     pinned: [Button('Create a new plan', icon: Ic.plus, onTap: () => reset(context, 'F29'))],
@@ -486,7 +515,7 @@ Widget _plans(BuildContext context) {
         onTap: () => open(context, 'F38'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Field 1 · Potato plot', style: T.foot.ink2), gap(4), Text('Soil recovery plan', style: T.title3)])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Field 1 · Potato plot', style: T.foot.ink2), gap(4), Text(saved == null ? 'Soil recovery plan' : '3-season rotation', style: T.title3)])),
             const Status(Tone.good, 'Active'),
           ]),
           gap(24),
@@ -510,11 +539,12 @@ Widget _plans(BuildContext context) {
             ],
           ]),
           gap(16),
-          Row(children: [Expanded(child: Text('Season 1 of 3', style: T.foot)), Text('18% complete', style: T.foot.semi)]),
+          Row(children: [Expanded(child: Text('Season 1 of 3', style: T.foot)), Text(saved == null ? '18% complete' : 'Just started', style: T.foot.semi)]),
           gap(8),
-          const Bar(.18),
+          Bar(saved == null ? .18 : 0),
         ]),
       ),
+      if (saved == null) ...[
       gap(16),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -529,6 +559,7 @@ Widget _plans(BuildContext context) {
           const IconText(Ic.calendar, 'Starts Maha 2026', size: 15),
         ]),
       ),
+      ],
     ],
   );
 }

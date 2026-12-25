@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../kit/kit.dart';
+import '../services/http_crops.dart' show ApiException;
 import '../services/app_state.dart';
 import '../services/dummy_data.dart';
 import '../services/dummy_services.dart';
@@ -29,7 +30,7 @@ final Map<String, WidgetBuilder> setupScreens = {
   'F18': _connected,
 };
 
-String errorText(Object e) => e is NotConnectedException ? e.toString() : 'Something went wrong. Please try again.';
+String errorText(Object e) => e is NotConnectedException || e is ApiException ? e.toString() : 'Something went wrong. Please try again.';
 
 /// Phone numbers: 9 digits after +94.
 bool validPhone(String p) => RegExp(r'^0?7\d{8}$').hasMatch(p.replaceAll(RegExp(r'\D'), ''));

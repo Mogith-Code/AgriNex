@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../packages/agrinex_ui/test/icons_test.dart' as icons;
+import 'crops_test.dart' as crops;
 import 'device_test.dart' as device;
 import 'screens_test.dart' as screens;
 import 'services_test.dart' as services;
@@ -19,6 +20,7 @@ void main() {
   icons.main();
   watering.main();
   services.main();
+  crops.main();
   device.main();
   screens.main();
 }
