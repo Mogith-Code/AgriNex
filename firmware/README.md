@@ -34,8 +34,8 @@ Commands in the serial box: `ON`, `OFF`, `AUTO`, `TARGET 40 60`, `INTERVAL 300`,
 
 ## Messages
 
-`/devices/{id}/live` has the fields of the brief, plus: `leftSec`, `runLitres`, `runFrom` (moisture at the start of the run), `resting`, `cmd` (time of the last handled command), `rssi`, `firmware`. A sensor without a reading is left out.
-`/devices/{id}/commands`: `mode`, `target`, `waterMinutes`, `ts` (server time). The device acts only on a new `ts`.
+`/devices/{id}/live` has the fields of the brief, plus: `leftSec`, `runLitres`, `runFrom` (moisture at the start of the run), `resting`, `cmd` (time of the last handled command), `rssi`, `firmware`, `lessUntil` (only while it waters less). A sensor without a reading is left out.
+`/devices/{id}/commands`: `mode`, `target`, `waterMinutes`, `lessHours` (0–72, water less for this long: both moisture limits go down by 10 points; 0 ends it), `ts` (server time). The device acts only on a new `ts`.
 `/devices/{id}/history/{ts}`: hourly averages, `litres` and `runs`.
 
 ## Tests

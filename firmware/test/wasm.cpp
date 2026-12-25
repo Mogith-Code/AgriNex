@@ -20,6 +20,10 @@ API int fault() { return d.fault(); }
 API int hasMoisture() { return d.hasSample && !d.badProbe; }
 API int resting() { return d.resting; }
 API int runs() { return d.runsToday; }
+API void clock(double epochMs) { d.clock((uint64_t)epochMs); }
+API double lessUntil() { return d.less ? (double)d.lessUntil : 0; }
+API int lowNow() { return d.lowNow(); }
+API int highNow() { return d.highNow(); }
 API int low() { return d.low; }
 API int high() { return d.high; }
 API double moisture() { return d.moisture; }

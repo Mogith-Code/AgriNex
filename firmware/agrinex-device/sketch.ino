@@ -25,7 +25,7 @@
 
 // ---------- Settings ----------
 #define DEVICE_ID "AGX-2041"
-#define FIRMWARE  "2.0.0"
+#define FIRMWARE  "2.1.0"
 #ifndef FIREBASE_URL
 #define FIREBASE_URL ""        // empty = no cloud, watering only
 #define FIREBASE_KEY ""
@@ -176,9 +176,10 @@ String liveJson() {
   addNumber(s, "leftSec", dev.leftMs(millis()) / 1000, 0);
   addNumber(s, "pumpRuns", dev.runsToday, 0);
   addNumber(s, "rssi", WiFi.RSSI(), 0);
-  char cmd[32];
+  char cmd[48];
   snprintf(cmd, sizeof cmd, "\"cmd\":%llu,", (unsigned long long)dev.lastCommand);  // tells the app its command arrived
   s += cmd;
+  if (dev.less) { snprintf(cmd, sizeof cmd, "\"lessUntil\":%llu,", (unsigned long long)dev.lessUntil); s += cmd; }
   s += "\"pump\":"; s += dev.pump ? "true" : "false";
   s += ",\"resting\":"; s += dev.resting ? "true" : "false";
   s += ",\"fault\":"; s += dev.fault() ? "true" : "false";
@@ -273,6 +274,7 @@ void applied(Device::Applied result) {
   prefs.putULong64("cmd", dev.lastCommand);
   prefs.putInt("low", dev.low);
   prefs.putInt("high", dev.high);
+  prefs.putULong64("less", dev.lessUntil);
   sendNow = true;
   Serial.printf(">> App command%s | mode %s | target %d-%d%%\n", result == Device::TOO_OLD ? " skipped, it is too old" : "", modeName(dev.mode), dev.low, dev.high);
 }
@@ -434,6 +436,7 @@ void setup() {
   dev.rawDry = prefs.getInt("dry", 4095);  // a real capacitive sensor is often about 3200 in air
   dev.rawWet = prefs.getInt("wet", 0);     // and about 1300 in water
   dev.lastCommand = prefs.getULong64("cmd", 0);
+  dev.lessUntil = prefs.getULong64("less", 0);
   rawPh7 = prefs.getInt("ph7", 2048);
   rawPh4 = prefs.getInt("ph4", 1170);
   sampleMs = prefs.getUInt("every", 2000);
@@ -460,6 +463,7 @@ void loop() {
                   dev.badProbe ? " | FAULT: moisture probe" : dev.noChange ? " | FAULT: moisture did not change" : "");
   }
   lookAfterDay();
+  dev.clock(clockMs());
   if (dev.tick(millis())) pumpSwitched();
   lookAfterWifi(now);
   if (!cloudReady()) return;

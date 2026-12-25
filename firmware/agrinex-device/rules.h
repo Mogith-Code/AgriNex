@@ -6,6 +6,7 @@
 //  - "Water now" runs for the asked minutes (default 10), then goes back to auto.
 //  - "Stop pump" keeps the pump off until auto or Water now is chosen.
 //  - No trusted moisture reading = no watering.
+//  - "Less water" (high fungal risk) lowers the target by 10 points until a set time, then ends by itself.
 #pragma once
 #include <stdint.h>
 
@@ -17,6 +18,7 @@ const uint32_t ONE_MINUTE = 60000UL;
 const uint32_t MAX_RUN_MS = 20 * ONE_MINUTE;
 const uint32_t REST_MS = 10 * ONE_MINUTE;
 const int DEFAULT_WATER_MINUTES = 10;
+const int LESS_WATER_POINTS = 10;
 const uint64_t COMMAND_TOO_OLD_MS = 2 * 60000ULL;
 
 // ---------- One command from the app ----------
@@ -25,6 +27,7 @@ struct Command {
   int mode = -1;          // -1 = not given
   int low = -1, high = -1;
   int minutes = DEFAULT_WATER_MINUTES;
+  int lessHours = -1;     // -1 = not given, 0 = stop it, else 1 to 72
 };
 
 inline const char* findValue(const char* json, const char* key) {
@@ -78,6 +81,7 @@ inline bool parseCommand(const char* json, Command& c) {
     c.high = (int)m;
   }
   if ((p = findValue(json, "waterMinutes")) && readNumber(p, n) && n >= 1 && n <= 20) c.minutes = (int)n;
+  if ((p = findValue(json, "lessHours")) && readNumber(p, n) && n <= 72) c.lessHours = (int)n;
   return true;
 }
 
@@ -88,12 +92,14 @@ struct Device {
   int rawDry = 4095, rawWet = 0;
   float litresPerMinute = 3.5f;
   uint64_t lastCommand = 0;
+  uint64_t lessUntil = 0;  // real time in ms, 0 = off
 
   // State
   Mode mode = MODE_AUTO;
   bool pump = false, resting = false;
   uint32_t startedAt = 0, restFrom = 0, manualFrom = 0, manualMs = DEFAULT_WATER_MINUTES * ONE_MINUTE;
   const char* why = "";
+  bool less = false;
 
   // Moisture probe
   bool hasSample = false, badProbe = false, noChange = false;
@@ -131,6 +137,12 @@ struct Device {
     return true;
   }
 
+  // Tell the device the real time, or 0 when it is not known: then it waters normally.
+  void clock(uint64_t epochMs) { less = epochMs != 0 && epochMs < lessUntil; }
+  int lower() const { return !less ? 0 : low - LESS_WATER_POINTS >= 5 ? LESS_WATER_POINTS : low > 5 ? low - 5 : 0; }
+  int lowNow() const { return low - lower(); }
+  int highNow() const { return high - lower(); }
+
   void setMode(Mode m, int minutes, uint32_t now) {
     mode = m;
     manualFrom = now;
@@ -148,6 +160,7 @@ struct Device {
     if (c.mode == MODE_MANUAL_ON && epochMs == 0) return WAIT_FOR_CLOCK;
     lastCommand = c.ts;
     if (c.low >= 0) setTarget(c.low, c.high);
+    if (c.lessHours >= 0) { lessUntil = c.lessHours ? c.ts + (uint64_t)c.lessHours * 3600000ULL : 0; clock(epochMs); }
     if (c.mode < 0) return DONE;
     if (c.mode == MODE_MANUAL_ON && epochMs > c.ts + COMMAND_TOO_OLD_MS) return TOO_OLD;
     setMode((Mode)c.mode, c.minutes, now);
@@ -206,8 +219,8 @@ struct Device {
       return;
     }
     if (mode == MODE_MANUAL_OFF) { setPump(false, "Stop pump", now); return; }
-    if (!pump && !resting && moisture < (float)low) setPump(true, "soil below target", now);
-    if (pump && moisture >= (float)high) setPump(false, "soil at target", now);
+    if (!pump && !resting && moisture < (float)lowNow()) setPump(true, "soil below target", now);
+    if (pump && moisture >= (float)highNow()) setPump(false, "soil at target", now);
   }
 
   // Time left before the pump stops by itself.

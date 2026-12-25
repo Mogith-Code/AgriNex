@@ -151,3 +151,26 @@ test('pH from two buffer readings', async () => {
   assert.equal(d.ph(0, 2000, 2600), -1);
   assert.equal(d.ph(2000, 2000, 2000), -1);
 });
+test('less water for 2 days lowers the target, then ends by itself', async () => {
+  const d = await device(); const H = 3600e3;
+  assert.equal(d.at(45, 0), false);
+  assert.equal(d.command({ lessHours: 48, ts: T }, T, 0), 'done');
+  assert.deepEqual([d.lowNow(), d.highNow(), d.low(), d.high()], [30, 50, 40, 60]);
+  assert.equal(d.at(35, min(1)), false);
+  assert.equal(d.at(29, min(2)), true);
+  assert.equal(d.at(50.1, min(3)), false);
+  d.clock(T + 48 * H - 1); assert.equal(d.lowNow(), 30);
+  d.clock(T + 48 * H); assert.equal(d.lowNow(), 40);
+  assert.equal(d.at(35, min(4)), true);
+});
+test('less water: off, unknown time and wrong values', async () => {
+  const d = await device();
+  d.command({ lessHours: 48, ts: T }, T, 0);
+  d.clock(0); assert.equal(d.lowNow(), 40); // no clock: water normally
+  d.clock(T); assert.equal(d.lowNow(), 30);
+  d.command({ lessHours: 0, ts: T + 1 }, T, 0); assert.equal(d.lowNow(), 40);
+  d.command({ lessHours: 500, ts: T + 2 }, T, 0); assert.equal(d.lowNow(), 40);
+  d.command({ target: [8, 30], lessHours: 1, ts: T + 3 }, T, 0);
+  assert.deepEqual([d.lowNow(), d.highNow()], [5, 27]);
+  assert.equal(modes[d.mode()], 'auto');
+});
