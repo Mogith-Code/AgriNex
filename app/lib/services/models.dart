@@ -1,0 +1,107 @@
+enum Role { farmer, officer }
+
+/// One live reading from the field device. Field names match `/devices/{id}/live`.
+class Reading {
+  const Reading({required this.moisture, required this.ph, required this.soilTemp, required this.airTemp, required this.humidity, this.pump = false, this.mode = 'auto', this.litresToday = 0, this.pumpRuns = 0, this.fault = false, this.target = (40, 60)});
+  final double moisture, ph, soilTemp, airTemp, humidity, litresToday;
+  final bool pump, fault;
+  final String mode;
+  final int pumpRuns;
+  final (int, int) target;
+
+  Reading copyWith({double? moisture, bool? pump, String? mode, double? litresToday, int? pumpRuns, bool? fault, (int, int)? target}) => Reading(
+        moisture: moisture ?? this.moisture, ph: ph, soilTemp: soilTemp, airTemp: airTemp, humidity: humidity,
+        pump: pump ?? this.pump, mode: mode ?? this.mode, litresToday: litresToday ?? this.litresToday, pumpRuns: pumpRuns ?? this.pumpRuns, fault: fault ?? this.fault, target: target ?? this.target);
+}
+
+class SoilReport {
+  const SoilReport({this.n = 18, this.p = 24, this.k = 110, this.ph = 6.4, this.ec = 0.8, this.date = '19 Oct 2026', this.lab = 'HORDI'});
+  final double n, p, k, ph, ec;
+  final String date, lab;
+}
+
+class CropResult {
+  const CropResult(this.name, this.score, this.image, this.reasons);
+  final String name, image;
+  final int score;
+  final List<String> reasons;
+}
+
+class CropAdvice {
+  const CropAdvice({required this.crops, required this.avoid, required this.avoidReason, required this.source});
+  final List<CropResult> crops;
+  final List<String> avoid;
+  final String avoidReason;
+
+  /// `trained`, `rules` or `demo`.
+  final String source;
+}
+
+class CropDetail {
+  const CropDetail({required this.days, required this.water, required this.returns, required this.helps, required this.fertilizer, required this.tips});
+  final String days, water, returns, tips;
+  final List<String> helps;
+  final List<(String, String, String)> fertilizer;
+}
+
+class LeafResult {
+  const LeafResult(this.name, this.confidence, {this.second = '', this.secondConfidence = 0, this.fungal = false, required this.source});
+  final String name, second, source;
+  final int confidence, secondConfidence;
+  final bool fungal;
+  bool get healthy => name == 'Healthy leaf';
+
+  /// Below 60 % the app says "We're not sure" and offers an expert.
+  bool get sure => confidence >= 60;
+  String get screen => !sure ? 'F52' : healthy ? 'F51' : 'F50';
+}
+
+class Scan {
+  const Scan(this.name, this.when, this.status, this.image, this.screen);
+  final String name, when, status, image, screen;
+}
+
+class PaymentResult {
+  const PaymentResult(this.ok, {this.receipt = ''});
+  final bool ok;
+  final String receipt;
+}
+
+class Plan {
+  const Plan(this.name, this.price, this.short, this.long, this.features);
+  final String name, short, long;
+  final int price;
+  final List<(String, bool)> features;
+
+  /// Yearly plan = 12 months for the price of 10.
+  int amount({required bool yearly}) => yearly ? price * 10 : price;
+}
+
+class Officer {
+  const Officer(this.name, this.area, this.next, this.photo, this.rating, this.reviews, {this.fee = 1500});
+  final String name, area, next, photo, rating;
+  final int reviews, fee;
+}
+
+class FarmerRequest {
+  const FarmerRequest(this.name, this.area, this.size, this.date, this.field, this.time);
+  final String name, area, size, date, field, time;
+}
+
+class SentReport {
+  const SentReport(this.name, this.field, this.date, this.npk);
+  final String name, field, date, npk;
+}
+
+/// LKR 100 goes to AgriNex; the officer keeps the visit fee.
+const bookingFee = 100;
+
+String money(num n) {
+  final s = n.round().toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return 'LKR $b';
+}

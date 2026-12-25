@@ -1,0 +1,193 @@
+import 'package:app/kit/kit.dart';
+import 'package:app/main.dart';
+import 'package:app/routes.dart';
+import 'package:app/services/app_state.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Future<void> show(WidgetTester tester, String id, {Size size = const Size(440, 956), double text = 1}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = text;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  app = AppState();
+  await tester.pumpWidget(AgriNexApp(key: UniqueKey(), home: id));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// Finish timers from splash, analysing and countdown screens.
+Future<void> finish(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpWidget(const SizedBox());
+  app.device.stop();
+}
+
+Future<void> tap(WidgetTester tester, String text) async {
+  final f = find.text(text).hitTestable();
+  if (f.evaluate().isEmpty) await tester.ensureVisible(find.text(text).first);
+  await tester.pump();
+  await tester.tap(find.text(text).hitTestable().first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 900));
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+String current(WidgetTester tester) => (tester.widgetList<KeyedSubtree>(find.byType(KeyedSubtree)).map((k) => k.key).whereType<ValueKey<String>>().last).value;
+
+void main() {
+  test('all 85 phone screens exist', () => expect(screens.length, 85));
+
+  for (final (name, size, text) in [('design size', const Size(440, 956), 1.0), ('small phone', const Size(360, 640), 1.0), ('large text', const Size(390, 844), 1.3)]) {
+    group('No layout errors at $name', () {
+      for (final id in screens.keys) {
+        testWidgets(id, (tester) async {
+          await show(tester, id, size: size, text: text);
+          expect(tester.takeException(), isNull);
+          await finish(tester);
+        });
+      }
+    });
+  }
+
+  group('Flows', () {
+    testWidgets('register with a wrong code, then the right one', (tester) async {
+      await show(tester, 'F05');
+      await tap(tester, 'Send code');
+      expect(find.text('Enter a mobile number like 77 123 4567'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText).first, '771234567');
+      await tap(tester, 'Send code');
+      expect(current(tester), 'F06');
+      await tester.enterText(find.byKey(const Key('otp')), '111111');
+      await tap(tester, 'Verify');
+      expect(find.text('Wrong code, try again'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('otp')), '123456');
+      await tap(tester, 'Verify');
+      expect(current(tester), 'F09');
+      await finish(tester);
+    });
+
+    testWidgets('pay by wallet fails, card works', (tester) async {
+      await show(tester, 'F11');
+      await tap(tester, 'Mobile wallet');
+      await tap(tester, 'Pay LKR 1,500');
+      expect(current(tester), 'F13');
+      await tap(tester, 'Retry payment');
+      await tap(tester, 'Pay LKR 1,500');
+      expect(current(tester), 'F12');
+      await finish(tester);
+    });
+
+    testWidgets('water now, then stop', (tester) async {
+      await show(tester, 'F23');
+      await tap(tester, 'Water now');
+      expect(find.text('Turn the pump on for 10 minutes?'), findsOneWidget);
+      await tap(tester, 'Start');
+      expect(current(tester), 'F25');
+      expect(find.text('Pump ON'), findsOneWidget);
+      await tap(tester, 'Stop pump');
+      expect(app.device.reading.pump, isFalse);
+      expect(current(tester), 'F23');
+      await finish(tester);
+    });
+
+    testWidgets('live screens refresh by themselves', (tester) async {
+      await show(tester, 'F21');
+      app.device.waterNow();
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pump();
+      expect(find.text('${app.device.reading.moisture.round()}%'), findsWidgets);
+      expect(app.device.reading.moisture.round(), greaterThan(42));
+      await finish(tester);
+    });
+
+    testWidgets('results opened from a link load by themselves', (tester) async {
+      await show(tester, 'F35');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(find.text('Green gram'), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets('crop advice from the device', (tester) async {
+      await show(tester, 'F29');
+      await tap(tester, 'Get advice');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(current(tester), 'F35');
+      expect(find.text('Demo result'), findsOneWidget);
+      await tap(tester, 'Maize');
+      expect(current(tester), 'F37');
+      expect(find.text('Maize'), findsWidgets);
+      await finish(tester);
+    });
+
+    testWidgets('an unclear leaf goes to "not sure"', (tester) async {
+      await show(tester, 'F46');
+      app.leafImage = Img.early;
+      await show(tester, 'F48');
+      app.leafImage = Img.early;
+      await tap(tester, 'Use photo');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect(current(tester), 'F52');
+      await finish(tester);
+    });
+
+    testWidgets('free plan stops after 5 scans', (tester) async {
+      await show(tester, 'F46');
+      app.update(() => app.plan = 'Free');
+      await tester.pump();
+      await tap(tester, 'Scan a leaf');
+      expect(current(tester), 'F56');
+      await finish(tester);
+    });
+
+    testWidgets('watering is locked without a device', (tester) async {
+      await show(tester, 'F20');
+      app.update(() => app.hasDevice = false);
+      await tester.pump();
+      await tap(tester, 'Smart Watering');
+      expect(current(tester), 'F20');
+      expect(find.text('Smart Watering: Needs a device'), findsOneWidget);
+      await finish(tester);
+    });
+
+    testWidgets('officer signs in and sends a report', (tester) async {
+      await show(tester, 'O02');
+      await tester.enterText(find.byKey(const Key('otp')), '123456');
+      await tap(tester, 'Sign in');
+      expect(current(tester), 'O04');
+      await tap(tester, 'Asvinitha Thevaraja');
+      expect(current(tester), 'O06');
+      await tap(tester, 'Accept');
+      expect(current(tester), 'O07');
+      expect(app.requests.length, 3);
+      await show(tester, 'O08');
+      await tap(tester, 'Send to farmer');
+      expect(current(tester), 'O09');
+      expect(app.sentReports.length, 5);
+      await finish(tester);
+    });
+  });
+
+  group('Shared parts', () {
+    testWidgets('a status is always an icon and a word', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: Material(child: Column(children: [Status(Tone.good, 'Online'), Status(Tone.danger, 'Offline')]))));
+      expect(find.byType(AppIcon), findsNWidgets(2));
+      expect(find.text('Offline'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+    });
+    testWidgets('a busy button cannot be tapped twice', (tester) async {
+      var taps = 0;
+      Widget b(bool busy) => MaterialApp(home: Material(child: Button('Pay', busy: busy, onTap: () => taps++)));
+      await tester.pumpWidget(b(false));
+      await tester.tap(find.byType(Button));
+      await tester.pumpWidget(b(true));
+      await tester.tap(find.byType(Button));
+      expect(taps, 1);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+}
