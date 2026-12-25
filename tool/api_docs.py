@@ -15,6 +15,10 @@ BODIES = {
     "/v1/watering/advice": {"crop": "Potato", "moisture": 38},
     "/v1/scans": {"photo": "<JPEG as base64>", "disease": "Potato Early Blight", "confidence": 54, "second": "Potato Late Blight", "secondConfidence": 39, "source": "demo", "fieldName": "Field 1"},
     "/v1/scans/{id}/follow-up": {"question": "Can I still harvest?"},
+    "/v1/payments": {"plan": "Smart Farm", "yearly": False, "name": "Test Farmer", "phone": "0770000000", "city": "Nuwara Eliya"},
+    "/v1/notifications/read": {"ids": ["<notification id>"]},
+    "/v1/push-token": {"token": "<phone token from Firebase>", "alerts": ["watering", "soil", "offline", "disease"]},
+    "/v1/push-token/remove": {"token": "<phone token from Firebase>", "alerts": []},
     "/v1/admin/scans/{id}/answer": {"disease": "Potato Early Blight", "advice": "Remove the leaves with spots."},
 }
 QUERY = {"/v1/weather": [{"key": "lat", "value": "6.95"}, {"key": "lng", "value": "80.79"}]}

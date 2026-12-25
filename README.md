@@ -25,7 +25,15 @@ flutter run
 Same for `admin`, with `flutter run -d chrome`.
 In a browser you can open any screen by its Figma ID, for example `/#/F19` or `/#/A03`.
 
-Demo sign-in: any number like `77 123 4567` and the code `123456`. For the soil officer use `71 234 5678`.
+Demo sign-in, always with the code `123456`:
+
+| Number | Opens |
+|---|---|
+| `77 123 4567` | The sample farmer of the design |
+| `71 234 5678` | The soil officer |
+| Any other number | A new, empty account on the Free plan |
+
+The app remembers who is signed in, the profile, the plan and the payments on the phone.
 Demo payment: Card works, Mobile wallet fails, so both result screens can be shown.
 
 ## Dummy or real
@@ -37,6 +45,7 @@ Demo payment: Card works, Mobile wallet fails, so both result screens can be sho
 | `USE_DUMMY` | All of the ones below at once |
 | `DUMMY_AUTH` | Sign-in (Firebase phone code) |
 | `DUMMY_PAYMENTS` | PayHere |
+| `DUMMY_NOTICES` | Notifications from the backend. Push messages also need `DUMMY_AUTH=false` |
 | `DUMMY_DATA` | Database records |
 | `DUMMY_DEVICE` | Field device readings and pump |
 | `DUMMY_MODELS` | Crop advice and Leaf Doctor (or only one: `DUMMY_CROPS`, `DUMMY_LEAF`) |
@@ -47,7 +56,7 @@ Demo payment: Card works, Mobile wallet fails, so both result screens can be sho
 flutter run --dart-define=DUMMY_AUTH=false
 ```
 
-The field device, crop advice, camera and expert review are connected so far. `DUMMY_LEAF=false` needs the trained model files. Any other switch set to `false` shows a "not connected" message, never made-up data.
+The field device, crop advice, camera, expert review, payments and notifications are connected so far. The Firebase sign-in is written but needs your project (see below). `DUMMY_LEAF=false` needs the trained model files. Any other switch set to `false` shows a "not connected" message, never made-up data.
 
 ## Live device without hardware
 
@@ -87,6 +96,28 @@ cd admin; flutter run -d chrome --dart-define=DUMMY_EXPERT=false
 ```
 
 Without a trained model the app never names a disease on a real photo. It offers an expert. The sample photos still show the fixed demo results. For now the backend keeps photos in memory and forgets them when it stops.
+
+## Payments and notifications
+
+Start the backend with `python tool/run_api.py`, then start the app with:
+
+```powershell
+cd app; flutter run -d chrome --dart-define=DUMMY_PAYMENTS=false --dart-define=DUMMY_NOTICES=false
+```
+
+Without PayHere keys the backend shows its own test page with Approve, Decline and Cancel. No money is taken. To use the PayHere sandbox, see [backend/README.md](backend/README.md).
+
+## Add Firebase later
+
+1. Make the Firebase project, switch on Phone sign-in and add test phone numbers.
+2. Add an Android app with the ID `lk.agrinex.app`, and an iPhone app.
+3. Start the app with the values from the project settings. These values are not secret.
+
+```powershell
+flutter run --dart-define=DUMMY_AUTH=false --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
+```
+
+The backend then needs `FIREBASE_PROJECT_ID` and no `DUMMY_AUTH`. Payments, notifications and expert review answer "not connected yet" in this mode until the Firestore store is written.
 
 ## Tests
 

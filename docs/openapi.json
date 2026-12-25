@@ -438,10 +438,341 @@
           }
         }
       }
+    },
+    "/v1/account": {
+      "get": {
+        "tags": [
+          "Plans and payments"
+        ],
+        "summary": "Account",
+        "operationId": "account_v1_account_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/payments": {
+      "get": {
+        "tags": [
+          "Plans and payments"
+        ],
+        "summary": "My Payments",
+        "description": "Newest first. Payments that were never finished are left out.",
+        "operationId": "my_payments_v1_payments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Payment"
+                  },
+                  "type": "array",
+                  "title": "Response My Payments V1 Payments Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Plans and payments"
+        ],
+        "summary": "Start Payment",
+        "operationId": "start_payment_v1_payments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPayment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/payments/{id}": {
+      "get": {
+        "tags": [
+          "Plans and payments"
+        ],
+        "summary": "One Payment",
+        "operationId": "one_payment_v1_payments__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plan/cancel": {
+      "post": {
+        "tags": [
+          "Plans and payments"
+        ],
+        "summary": "Cancel Plan",
+        "description": "Ends the plan now, as F60B says. The farmer returns the device.",
+        "operationId": "cancel_plan_v1_plan_cancel_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/payments/payhere/notify": {
+      "post": {
+        "tags": [
+          "Plans and payments"
+        ],
+        "summary": "Payhere Notify",
+        "description": "Called by PayHere, not by the app. A form with `md5sig`.",
+        "operationId": "payhere_notify_v1_payments_payhere_notify_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mine",
+        "description": "Newest first.",
+        "operationId": "mine_v1_notifications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Notice"
+                  },
+                  "type": "array",
+                  "title": "Response Mine V1 Notifications Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notifications/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Read",
+        "operationId": "read_v1_notifications_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Read"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/push-token": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Push Token",
+        "description": "Called after sign-in and when the alert settings change.",
+        "operationId": "push_token_v1_push_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/push-token/remove": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Forget",
+        "description": "Called at sign-out.",
+        "operationId": "forget_v1_push_token_remove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Account": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "yearly": {
+            "type": "boolean",
+            "title": "Yearly"
+          },
+          "renewsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renewsat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "yearly",
+          "renewsAt"
+        ],
+        "title": "Account"
+      },
       "AdminScan": {
         "properties": {
           "id": {
@@ -623,6 +954,23 @@
           "source"
         ],
         "title": "AskExpert"
+      },
+      "Checkout": {
+        "properties": {
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          },
+          "checkoutUrl": {
+            "type": "string",
+            "title": "Checkouturl"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment",
+          "checkoutUrl"
+        ],
+        "title": "Checkout"
       },
       "Crop": {
         "properties": {
@@ -1073,6 +1421,211 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "NewPayment": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "Soil Report",
+              "Smart Farm",
+              "Farmer Group"
+            ],
+            "title": "Plan"
+          },
+          "yearly": {
+            "type": "boolean",
+            "title": "Yearly",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Name",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phone",
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "City",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "plan"
+        ],
+        "title": "NewPayment"
+      },
+      "Notice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "watering",
+              "soil",
+              "offline",
+              "disease",
+              "payment",
+              "expert",
+              "report"
+            ],
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title",
+          "detail",
+          "at",
+          "read"
+        ],
+        "title": "Notice"
+      },
+      "Payment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "yearly": {
+            "type": "boolean",
+            "title": "Yearly"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed",
+              "cancelled",
+              "refunded"
+            ],
+            "title": "Status"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "paidAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paidat"
+          },
+          "receiptNo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiptno"
+          },
+          "payhereRef": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payhereref"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "periodStart": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodstart"
+          },
+          "periodEnd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodend"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plan",
+          "yearly",
+          "amount",
+          "status",
+          "createdAt"
+        ],
+        "title": "Payment"
+      },
       "PlanSeason": {
         "properties": {
           "season": {
@@ -1111,6 +1664,40 @@
         ],
         "title": "PlanSeason"
       },
+      "PushToken": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 10,
+            "title": "Token"
+          },
+          "alerts": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "watering",
+                "soil",
+                "offline",
+                "disease",
+                "payment",
+                "expert",
+                "report"
+              ]
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Alerts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "alerts"
+        ],
+        "title": "PushToken"
+      },
       "RainDay": {
         "properties": {
           "date": {
@@ -1147,6 +1734,24 @@
           "chance"
         ],
         "title": "RainDay"
+      },
+      "Read": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "Read"
       },
       "Readings": {
         "properties": {

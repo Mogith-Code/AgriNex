@@ -300,6 +300,232 @@
           "raw": "{\n  \"disease\": \"Potato Early Blight\",\n  \"advice\": \"Remove the leaves with spots.\"\n}"
         }
       }
+    },
+    {
+      "name": "Account",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "account"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "My Payments",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments"
+          ],
+          "query": []
+        },
+        "description": "Newest first. Payments that were never finished are left out."
+      }
+    },
+    {
+      "name": "Start Payment",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"plan\": \"Smart Farm\",\n  \"yearly\": false,\n  \"name\": \"Test Farmer\",\n  \"phone\": \"0770000000\",\n  \"city\": \"Nuwara Eliya\"\n}"
+        }
+      }
+    },
+    {
+      "name": "One Payment",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments",
+            "{id}"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Cancel Plan",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/plan/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "plan",
+            "cancel"
+          ],
+          "query": []
+        },
+        "description": "Ends the plan now, as F60B says. The farmer returns the device."
+      }
+    },
+    {
+      "name": "Payhere Notify",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments/payhere/notify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments",
+            "payhere",
+            "notify"
+          ],
+          "query": []
+        },
+        "description": "Called by PayHere, not by the app. A form with `md5sig`."
+      }
+    },
+    {
+      "name": "Mine",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/notifications",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "notifications"
+          ],
+          "query": []
+        },
+        "description": "Newest first."
+      }
+    },
+    {
+      "name": "Read",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/notifications/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "notifications",
+            "read"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ids\": [\n    \"<notification id>\"\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Push Token",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/push-token",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "push-token"
+          ],
+          "query": []
+        },
+        "description": "Called after sign-in and when the alert settings change.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"<phone token from Firebase>\",\n  \"alerts\": [\n    \"watering\",\n    \"soil\",\n    \"offline\",\n    \"disease\"\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Forget",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/push-token/remove",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "push-token",
+            "remove"
+          ],
+          "query": []
+        },
+        "description": "Called at sign-out.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"<phone token from Firebase>\",\n  \"alerts\": []\n}"
+        }
+      }
     }
   ]
 }

@@ -1,5 +1,42 @@
 # Test log
 
+## Phase 5 – Accounts (25 December 2026)
+
+| Check | Result |
+|---|---|
+| App tests | 353 passed (35 new, for accounts, plans, payments, receipts and notifications) |
+| Admin tests | 47 passed |
+| Backend tests | 81 passed, 4 skipped (same reason as Phase 3) |
+| Watering rule and simulator tests | 23 passed |
+| Text compared with Figma | 2,579 of 2,670, the same as before |
+| New number → profile → plan → payment page → plan and receipt | Works in the browser with the backend |
+| Declined payment, then retry and approve | Works. History shows both |
+| App closed in the middle of a payment | The plan is there after opening the app again, and setup continues after the payment step |
+| False PayHere messages (signature, amount, currency, merchant) | All refused, the plan does not change |
+
+What is real: accounts and sessions on the phone, plan rules, limits, receipts (text and PDF), the payment steps and the PayHere signature check. What is not: sign-in uses the code `123456`, and payments use our own test page. No real SMS, money or push message was sent.
+
+### Not tested yet
+
+- Firebase sign-in and push messages. The code is written, but there is no Firebase project yet. iPhone push also needs an Apple developer account and an APNs key.
+- The real PayHere sandbox. It needs a merchant account and a public `https://` address.
+- The phone's share menu for receipts, and the Android and iPhone builds.
+
+### Good to know
+
+- With the backend, plans, payments and notifications are in memory until Firestore is connected. After a backend restart, a paid plan is gone.
+- A new account's leaf scans are not kept after the app closes. They need Firestore and Cloud Storage. "Add field" also waits for the database.
+- Device alerts (offline, dry soil, humidity, watering finished) are made only while the app is open. Alerts for a closed app need a job on the server.
+- iPhone apps now need iOS 15 or newer, because of Firebase.
+
+### To decide with the team
+
+- Free plan: a farmer can type soil values for the 1 free advice, but uploading a report photo needs Soil Report. The brief lists "report upload" only for the paid plan.
+- Paying early for the same plan adds time after the days that are left. Changing to another plan starts at once and the old days are lost.
+- Cancelling ends the plan at once, as the design says. There is no refund.
+- Each payment is for one period. The app does not take money again by itself, so "Renews on" is the day to pay again.
+- Google and Apple have their own payment rules for app subscriptions. Check them before publishing in the stores.
+
 ## Phase 4 – Leaf Doctor (25 December 2026)
 
 | Check | Result |
