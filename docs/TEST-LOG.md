@@ -1,5 +1,34 @@
 # Test log
 
+## Phase 2 – Device link (25 December 2026)
+
+| Check | Result |
+|---|---|
+| Firmware rules, compiled from `rules.h` | 17 passed |
+| Device simulator | 4 passed |
+| App tests | 300 passed (12 for the real device service) |
+| App's dummy rules against the ESP32 rules, 800 mixed steps | Same answers |
+| ESP32 sketch in Wokwi | Compiles and runs. Sensors, ON, OFF, AUTO, TARGET, Wi-Fi and clock work |
+| Secure connection from the ESP32 to Google | Works. Google answered and refused the empty test account, as expected |
+| App → device → app with the simulator | Water now, countdown, Stop, probe fault and offline work |
+
+Problems found and fixed by these tests: setup mode opened too early, and a wrong root certificate blocked the secure connection.
+
+For Wokwi the files were joined into one, and nothing was saved in the team's project.
+
+### Not tested yet
+
+- A real ESP32 with real sensors, pump and calibration.
+- The real Firebase database and the device's own account. There is no project yet.
+- The device's setup Wi-Fi (F16) with a real phone. The app side was tested with the simulator.
+- The device saving an hour of history to the cloud, and the backup pump timer.
+
+### To do later
+
+- F15: real QR camera scan (with the camera work in Phase 4).
+- Linking a device to its owner needs the backend and sign-in (Phase 5).
+- In live mode the greeting, date and field names on the home screen are still sample data.
+
 ## Phase 1 – Foundations (25 December 2026)
 
 | Check | Result |

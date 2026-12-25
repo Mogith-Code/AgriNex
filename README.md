@@ -8,9 +8,10 @@ Smart crop advice, watering and leaf checks for farmers in Sri Lanka. The full b
 | `admin` | Admin panel (Flutter Web) |
 | `packages/agrinex_ui` | Colours, text styles, icons, logo and the dummy/real switches, shared by both apps |
 | `firebase` | Security rules and indexes |
-| `tool` | Test runner for the browser and the Figma design check |
+| `tool` | Device simulator, test runner for the browser and the Figma design check |
 | `docs` | [Test log](docs/TEST-LOG.md) |
-| `backend`, `ml`, `firmware` | Empty for now, built in later phases |
+| `firmware` | ESP32 field device, see [firmware/README.md](firmware/README.md) |
+| `backend`, `ml` | Empty for now, built in later phases |
 
 ## Run it
 
@@ -43,7 +44,23 @@ Demo payment: Card works, Mobile wallet fails, so both result screens can be sho
 flutter run --dart-define=DUMMY_AUTH=false
 ```
 
-The real services are not connected yet. A switch set to `false` now shows a "not connected" message, never made-up data.
+Only the field device is connected so far. Any other switch set to `false` shows a "not connected" message, never made-up data.
+
+## Live device without hardware
+
+The simulator plays the device and its database on this computer. It runs the real watering rules.
+
+```powershell
+node tool/device_sim/server.mjs
+```
+
+Open `http://localhost:8200` to change the soil moisture, unplug the probe or cut the internet. Add `--speed 60` to make one second count as one minute. Then start the app with:
+
+```powershell
+flutter run -d chrome --dart-define=DUMMY_DEVICE=false --dart-define=RTDB_URL=http://localhost:8200 --dart-define=DEVICE_SETUP_URL=http://localhost:8200
+```
+
+With Firebase later, only `RTDB_URL` changes to the project's address, and the sign-in token is added.
 
 ## Tests
 
