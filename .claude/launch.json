@@ -56,6 +56,30 @@
         "admin/build/webtest"
       ],
       "port": 8104
+    },
+    {
+      "name": "device-sim",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tool/device_sim/server.mjs",
+        "--port",
+        "8200"
+      ],
+      "port": 8200
+    },
+    {
+      "name": "app-live",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8105",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "app/build/live"
+      ],
+      "port": 8105
     }
   ]
 }

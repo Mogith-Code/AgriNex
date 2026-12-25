@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>AgriNex device simulator</title>
+<style>
+body{font:16px/1.4 Inter,system-ui,sans-serif;background:#F6FAF4;color:#16402A;margin:0;padding:24px;display:flex;justify-content:center}
+main{width:min(560px,100%)}h1{font-size:24px;margin:0}p{color:#5F6B63;margin:4px 0 16px}
+section{background:#fff;border:1px solid #DDE7DA;border-radius:16px;padding:16px;margin-bottom:12px}
+#pump{font-size:28px;font-weight:700}label{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:12px}
+input[type=range]{width:100%;accent-color:#16402A}input[type=checkbox]{width:22px;height:22px;accent-color:#0E8F63}pre{white-space:pre-wrap;font-size:13px;margin:0}
+</style><main><h1>AgriNex device simulator</h1><p>Simulated device AGX-2041, running the real watering rules. For development only.</p>
+<section><div id="pump" role="status">…</div><div id="why"></div></section>
+<section><label for="soil">Soil moisture <b id="pct"></b></label><input id="soil" type="range" min="2" max="95">
+<label>Device has internet<input type="checkbox" id="online"></label>
+<label>Moisture probe is plugged in<input type="checkbox" id="probe"></label>
+<label>Air sensor works<input type="checkbox" id="dht"></label>
+<label>Water reaches the soil<input type="checkbox" id="pipe"></label></section>
+<section><b>Last message to the app</b><pre id="live"></pre></section></main>
+<script>
+const $=i=>document.getElementById(i);let hold=false;
+const show=s=>{$('pump').textContent=s.live.pump?'Pump ON':'Pump OFF';$('why').textContent=(s.why?'Last reason: '+s.why:'')+(s.speed>1?` · time runs ${s.speed}× faster`:'');$('pct').textContent=Math.round(s.soilPct)+'%';if(!hold)$('soil').value=s.soilPct;for(const k of['online','probe','dht','pipe'])$(k).checked=s[k];$('live').textContent=JSON.stringify(s.live,null,1)};
+const set=o=>fetch('sim',{method:'POST',body:JSON.stringify(o)}).then(r=>r.json()).then(show);
+$('soil').oninput=e=>{hold=true;$('pct').textContent=e.target.value+'%'};$('soil').onchange=e=>{hold=false;set({soilPct:+e.target.value})};
+for(const k of['online','probe','dht','pipe'])$(k).onchange=e=>set({[k]:e.target.checked});
+const loop=()=>fetch('sim').then(r=>r.json()).then(show).catch(()=>$('pump').textContent='Simulator stopped');loop();setInterval(loop,1000);
+</script>
