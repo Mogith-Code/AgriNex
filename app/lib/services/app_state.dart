@@ -1,23 +1,31 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'account.dart';
 import 'dummy_data.dart';
+import 'dummy_services.dart';
+import 'http_crops.dart' show ApiException;
 import 'leaf_photo.dart';
+import 'local_store.dart';
 import 'models.dart';
 import 'services.dart';
 
 /// What the app remembers while it is open.
 class AppState extends ChangeNotifier {
-  AppState({Services? services}) : services = services ?? Services() {
+  AppState({Services? services, LocalStore? store, DateTime Function()? clock}) : services = services ?? Services(), store = store ?? MemoryStore(), _clock = clock ?? DateTime.now {
     if (AppConfig.dummyData) {
-      scans = List.of(DummyData.scans);
       requests = List.of(DummyData.requests);
       sentReports = List.of(DummyData.sentReports);
       officers = DummyData.officers;
     }
+    _newAccount(demo: AppConfig.dummyData);
+    device.addListener(_watchDevice);
   }
   final Services services;
+  final LocalStore store;
+  final DateTime Function() _clock;
   DeviceService get device => services.device;
 
   // Account
@@ -25,18 +33,51 @@ class AppState extends ChangeNotifier {
   Role role = Role.farmer;
   String phone = AppConfig.dummyAuth ? '77 123 4567' : '';
   bool codeError = false;
-  String name = AppConfig.dummyData ? 'Mogith Chandrakumar' : '';
+  String name = '';
+
+  /// The sample farmer of the design, with sample payments, scans and notifications.
+  bool demo = false;
+
+  /// The sample account lives on the day of the design until the first own payment.
+  bool sampleTime = false;
+  DateTime now() {
+    final t = _clock(), d = DummyData.today;
+    return sampleTime ? DateTime(d.year, d.month, d.day, t.hour, t.minute) : t;
+  }
+
+  double landAcres = 1.2;
+
+  /// True when F17 was opened with "Add field", without a device.
+  bool addingField = false;
+
+  /// True from the profile screen until the first visit to Home.
+  bool settingUp = false;
   String district = 'Nuwara Eliya';
   Set<String> mainCrops = {'Potato', 'Beans'};
   String get firstName => name.split(' ').first;
 
   // Plan and payment
   String plan = 'Smart Farm';
+  bool planYearly = false;
+
+  /// The day of the next payment. Null for the Free plan.
+  DateTime? renewsAt;
   String chosenPlan = 'Smart Farm';
   bool yearly = false;
   String payMethod = 'Card';
-  String receipt = 'AGR-104829';
-  int freeScansUsed = 5;
+  String payError = '';
+  List<Payment> payments = [];
+
+  /// The payment on the receipt screen. Null = the newest one that worked.
+  Payment? openPayment;
+  Payment? get receipt => openPayment ?? payments.where((p) => p.ok).firstOrNull;
+  int freeScansUsed = 0;
+  String _scanMonth = '';
+
+  /// Seasons in which the free crop advice was used.
+  Set<String> adviceUsed = {};
+  bool get canGetAdvice => plan != 'Free' || !adviceUsed.contains(seasonKey(season, now()));
+  bool get scansLeft => unlimitedScans || freeScansLeft() > 0;
   int get payAmount => planNamed(chosenPlan).amount(yearly: yearly);
   bool get unlimitedScans => plan != 'Free';
 
@@ -53,7 +94,7 @@ class AppState extends ChangeNotifier {
   SoilReport report = const SoilReport();
   CropAdvice? advice;
   String openCrop = 'Green gram';
-  bool hasCropPlans = AppConfig.dummyData;
+  bool hasCropPlans = false;
 
   /// The plan saved on F38. Null shows the sample plans.
   List<PlanSeason>? savedPlan;
@@ -70,7 +111,8 @@ class AppState extends ChangeNotifier {
 
   /// The scan shown on F53 and F54. Null shows the sample.
   Scan? openScan;
-  int freeScansLeft() => (5 - freeScansUsed).clamp(0, 5);
+  int freeScansLeft() => (freeScansPerMonth - (_scanMonth == _month ? freeScansUsed : 0)).clamp(0, freeScansPerMonth);
+  String get _month => '${now().year}-${now().month}';
   bool reduceWatering = true;
 
   // Lists
@@ -79,19 +121,337 @@ class AppState extends ChangeNotifier {
   List<FarmerRequest> requests = [];
   List<SentReport> sentReports = [];
   FarmerRequest? openRequest;
-  bool notificationsRead = false;
+  List<Notice> notices = [];
+  int get newNotices => notices.where((n) => !n.read && sameDay(n.at, now())).length;
   Map<String, bool> alerts = {'Watering alerts': true, 'Soil warnings': true, 'Device offline': true, 'Disease risk': true, 'Payment updates': false};
 
   void update(VoidCallback change) {
     change();
+    _save();
     notifyListeners();
   }
 
-  void signOut() => update(() {
-        signedIn = false;
-        role = Role.farmer;
-        codeError = false;
-      });
+  // ---------- Account ----------
+
+  static String _digits(String phone) => phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0'), '');
+  String get _key => 'account.${_digits(phone)}';
+
+  /// The starting point of an account: the sample farmer, or an empty one on the Free plan.
+  void _newAccount({required bool demo}) {
+    this.demo = sampleTime = demo;
+    name = demo ? 'Mogith Chandrakumar' : '';
+    district = 'Nuwara Eliya';
+    mainCrops = demo ? {'Potato', 'Beans'} : {};
+    lastCrop = 'Potato';
+    landAcres = demo ? 1.2 : 1;
+    plan = demo ? 'Smart Farm' : 'Free';
+    chosenPlan = 'Smart Farm';
+    planYearly = yearly = false;
+    renewsAt = demo ? DateTime(2026, 11, 19) : null;
+    payments = demo ? DummyData.payments : [];
+    notices = demo ? DummyData.notices : [];
+    scans = demo ? List.of(DummyData.scans) : [];
+    openPayment = null;
+    openScan = null;
+    payError = '';
+    freeScansUsed = demo ? freeScansPerMonth : 0;
+    _scanMonth = _month;
+    adviceUsed = {};
+    hasDevice = demo;
+    hasCropPlans = demo;
+    savedPlan = null;
+    advice = null;
+    useReport = false;
+    settingUp = false;
+    fieldName = 'Field 1, Potato plot';
+    alerts = {'Watering alerts': true, 'Soil warnings': true, 'Device offline': true, 'Disease risk': true, 'Payment updates': false};
+  }
+
+  void _save() {
+    if (!signedIn || role != Role.farmer) return;
+    store.write(
+        _key,
+        jsonEncode({
+          'demo': demo, 'sampleTime': sampleTime, 'name': name, 'district': district, 'landAcres': landAcres, 'mainCrops': [...mainCrops], 'lastCrop': lastCrop,
+          'plan': plan, 'planYearly': planYearly, 'renewsAt': renewsAt?.toIso8601String(), 'payments': payments, 'notices': notices.take(50).toList(),
+          'freeScansUsed': freeScansUsed, 'scanMonth': _scanMonth, 'adviceUsed': [...adviceUsed], 'hasDevice': hasDevice, 'deviceId': deviceId, 'fieldName': fieldName, 'alerts': alerts, 'settingUp': settingUp,
+        }));
+  }
+
+  bool _read() {
+    final text = store.read(_key);
+    if (text == null) return false;
+    try {
+      final j = jsonDecode(text) as Map<String, dynamic>;
+      _newAccount(demo: j['demo'] as bool);
+      List<Map<String, dynamic>> list(String k) => (j[k] as List).cast<Map<String, dynamic>>();
+      sampleTime = j['sampleTime'] as bool;
+      name = j['name'] as String;
+      district = j['district'] as String;
+      landAcres = (j['landAcres'] as num).toDouble();
+      mainCrops = {...(j['mainCrops'] as List).cast<String>()};
+      lastCrop = j['lastCrop'] as String;
+      plan = planNamed(j['plan'] as String).name;
+      planYearly = j['planYearly'] as bool;
+      renewsAt = DateTime.tryParse(j['renewsAt'] as String? ?? '');
+      payments = list('payments').map(Payment.fromJson).toList();
+      notices = list('notices').map(Notice.fromJson).toList();
+      freeScansUsed = j['freeScansUsed'] as int;
+      _scanMonth = j['scanMonth'] as String;
+      adviceUsed = {...(j['adviceUsed'] as List).cast<String>()};
+      hasDevice = j['hasDevice'] as bool;
+      deviceId = j['deviceId'] as String;
+      device.use(deviceId);
+      fieldName = j['fieldName'] as String;
+      alerts = {...alerts, ...(j['alerts'] as Map).cast<String, bool>()};
+      settingUp = j['settingUp'] as bool;
+      return true;
+    } catch (_) {
+      // Written by another version of the app: start again instead of crashing.
+      _newAccount(demo: false);
+      return false;
+    }
+  }
+
+  /// After the code was right. Returns false for a new farmer, who still needs a profile.
+  bool enter(Role role, String phone) {
+    this.phone = phone;
+    this.role = role;
+    codeError = false;
+    var known = true;
+    if (role == Role.farmer && !_read()) {
+      known = AppConfig.dummyAuth && AppConfig.dummyData && _digits(phone) == DummyAuth.farmerPhone;
+      _newAccount(demo: known);
+    }
+    signedIn = true;
+    if (AppConfig.dummyAuth) store.write('session', jsonEncode([phone, role.name]));
+    update(() {});
+    unawaited(_online());
+    return known && name.trim().isNotEmpty;
+  }
+
+  /// Opens the session of the last time. Called once, before the first screen.
+  Future<void> start() async {
+    try {
+      var who = await services.auth.restore().timeout(const Duration(seconds: 6));
+      final auth = services.auth;
+      if (who == null && auth is DummyAuth) {
+        if (jsonDecode(store.read('session') ?? 'null') case [final String phone, String _]) who = (phone, auth.as(phone));
+      }
+      if (who != null) enter(who.$2, who.$1);
+    } catch (_) {
+      // Not signed in, or no internet. The person can sign in again.
+    }
+  }
+
+  /// The first screen after the splash.
+  String get homeScreen {
+    if (!signedIn) return 'F02';
+    if (role == Role.officer) return 'O04';
+    if (name.trim().isEmpty) return 'F09';
+    // A paid plan must not lead to the payment again.
+    if (settingUp) return plan == 'Free' ? 'F09' : 'F14';
+    return hasDevice ? 'F19' : 'F20';
+  }
+
+  Future<void> signOut() async {
+    final token = _pushToken;
+    _pushToken = null;
+    try {
+      if (token != null) await services.notices.forget(token).timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // No internet. The next person who signs in on this phone takes over its address.
+    }
+    try {
+      await services.auth.signOut();
+    } catch (_) {
+      // Firebase was never started.
+    }
+    await store.write('session', null);
+    signedIn = false;
+    role = Role.farmer;
+    codeError = false;
+    _answers?.cancel();
+    _answers = null;
+    _newAccount(demo: AppConfig.dummyData);
+    phone = AppConfig.dummyAuth ? '77 123 4567' : '';
+    notifyListeners();
+  }
+
+  // ---------- Plan and payments ----------
+
+  /// True when the plan was paid.
+  Future<bool> pay() async {
+    payError = '';
+    openPayment = null;
+    final name = chosenPlan, year = yearly;
+    final r = await services.payments.pay(item: name, amount: payAmount, method: payMethod, yearly: year, payer: (name: this.name, phone: '0${_digits(phone)}', city: district));
+    if (r.payment == null && services.payments.opensPage) {
+      // The server keeps failed payments in the history.
+      update(() => payError = r.reason);
+      unawaited(refreshAccount());
+      return false;
+    }
+    sampleTime = false;
+    final t = now();
+    // Paying early for the same plan adds time after the days that are left.
+    final from = plan == name && (renewsAt?.isAfter(t) ?? false) ? renewsAt! : t;
+    final p = r.payment ??
+        Payment(id: 'D${t.millisecondsSinceEpoch}', plan: name, yearly: year, amount: planNamed(name).amount(yearly: year), at: t, ok: r.ok, method: '$payMethod (demo)',
+            receipt: r.ok ? 'AGR-${t.millisecondsSinceEpoch ~/ 1000 % 900000 + 100000}' : '', ref: r.ok ? 'DEMO' : '', from: from, to: addMonths(from, year ? 12 : 1));
+    update(() {
+      if (!r.ok) payError = r.reason;
+      payments = [p, ...payments];
+      if (r.ok) {
+        _setPlan(PlanInfo(name, yearly: year, renewsAt: p.to));
+        openPayment = p;
+      }
+    });
+    if (r.ok) addNotice(Notice('pay-${p.id}', NoticeType.payment, 'Payment received: ${money(p.amount)}', p.plan, t, 'F64'));
+    return r.ok;
+  }
+
+  /// Only Smart Farm has a device.
+  void _setPlan(PlanInfo p) {
+    plan = p.plan;
+    planYearly = p.yearly;
+    renewsAt = p.renewsAt;
+    if (plan != 'Smart Farm') hasDevice = false;
+  }
+
+  Future<void> cancelPlan() async {
+    await services.payments.cancelPlan();
+    update(() => _setPlan(const PlanInfo('Free')));
+  }
+
+  /// A plan that was not paid again ends by itself.
+  void checkPlan() {
+    if (sampleTime || renewsAt == null || now().isBefore(renewsAt!)) return;
+    final old = plan;
+    update(() => _setPlan(const PlanInfo('Free')));
+    addNotice(Notice('end-${mediumDate(now())}', NoticeType.payment, 'Your $old plan has ended', 'Pay again to use it', now(), 'F61', critical: true));
+  }
+
+  // ---------- Notifications ----------
+
+  /// Shows a message on top of the open screen. Set by the running app.
+  static void Function(Notice n)? onNotice;
+
+  String? _pushToken;
+  bool _wants(Notice n) => n.critical || (alerts[n.type.setting] ?? true);
+
+  /// The list keeps everything. Only the message on the screen follows the settings.
+  void addNotice(Notice n) {
+    if (notices.any((x) => x.id == n.id)) return;
+    update(() => notices = [n, ...notices].take(100).toList());
+    if (_wants(n)) onNotice?.call(n);
+  }
+
+  void readNotices([Notice? one]) {
+    final ids = [for (final n in notices) if (!n.read && (one == null || n.id == one.id)) n.id];
+    if (ids.isEmpty) return;
+    update(() => notices = [for (final n in notices) ids.contains(n.id) ? n.seen() : n]);
+    unawaited(services.notices.markRead(ids).catchError((_) {}));
+  }
+
+  /// Picks the scan or payment that belongs to a notification. Returns the screen to open.
+  String openNotice(Notice n) {
+    readNotices(n);
+    update(() {
+      if (n.type == NoticeType.payment) openPayment = payments.where((p) => 'pay-${p.id}' == n.id).firstOrNull;
+      if (n.type == NoticeType.expert) {
+        final s = scans.where((s) => 'scan-${s.expert?.id}' == n.id).firstOrNull;
+        openScan = s;
+        if (s != null) {
+          leafImage = s.image;
+          leafBytes = s.bytes;
+        }
+      }
+    });
+    return n.screen;
+  }
+
+  void setAlert(String name, bool on) {
+    update(() => alerts[name] = on);
+    _registerPhone();
+  }
+
+  void _registerPhone() {
+    final t = _pushToken;
+    if (t != null) unawaited(services.notices.register(t, NoticeType.values.where((n) => alerts[n.setting] ?? true)).catchError((_) {}));
+  }
+
+  /// What to do when a push message is opened. Set by the running app.
+  static void Function(String screen)? onOpenPush;
+
+  Future<void> _online() async {
+    if (role != Role.farmer) return;
+    try {
+      _pushToken = await services.push.start(
+        onMessage: refreshAccount,
+        onOpen: (id) async {
+          await refreshAccount();
+          final n = notices.where((n) => n.id == id).firstOrNull;
+          if (n != null) onOpenPush?.call(openNotice(n));
+        },
+        onNewToken: (t) {
+          _pushToken = t;
+          _registerPhone();
+        },
+      );
+      _registerPhone();
+    } catch (_) {
+      // The app works without push messages.
+    }
+    await refreshAccount();
+  }
+
+  /// Plan, payments and notifications from the server. Quiet when there is no internet.
+  Future<void> refreshAccount() async {
+    if (!signedIn || role != Role.farmer) return;
+    try {
+      final who = phone, p = await services.payments.plan(), h = await services.payments.history();
+      if (who != phone || !signedIn) return; // somebody else signed in meanwhile
+      if (p != null || h != null) {
+        update(() {
+          if (p != null) _setPlan(p);
+          if (h != null) payments = h;
+          sampleTime = false;
+        });
+      }
+    } catch (_) {
+      // Keep what we have.
+    }
+    checkPlan();
+    try {
+      final who = phone, news = await services.notices.fetch();
+      if (who != phone || !signedIn) return;
+      if (news.any((n) => n.type == NoticeType.expert)) await refreshCases();
+      for (final n in news.reversed) {
+        // A read message from the server is only added, never shown again.
+        n.read && !notices.any((x) => x.id == n.id) ? update(() => notices = [n, ...notices]) : addNotice(n);
+      }
+    } catch (_) {
+      // Try again next time.
+    }
+  }
+
+  bool _wasPumping = false, _wasOnline = false;
+
+  /// Makes notifications from what the device says while the app is open.
+  void _watchDevice() {
+    final d = device, r = d.reading, t = now(), day = '${t.year}-${t.month}-${t.day}';
+    final finished = _wasPumping && !r.pump, lost = _wasOnline && !d.online;
+    _wasPumping = r.pump;
+    _wasOnline = d.online;
+    if (!hasDevice || role != Role.farmer) return;
+    if (lost) addNotice(Notice('offline-${t.millisecondsSinceEpoch}', NoticeType.offline, 'Device offline', 'Field 1', t, 'F28', critical: true));
+    if (!d.online) return;
+    if (r.fault) return addNotice(Notice('fault-$day', NoticeType.soil, 'Moisture sensor problem. Watering is paused', 'Field 1', t, 'F27', critical: true));
+    if (finished && d.litresThisRun >= 1) addNotice(Notice('water-${t.millisecondsSinceEpoch}', NoticeType.watering, 'Watering finished: ${d.litresThisRun.round()} L used', 'Field 1', t, 'F22'));
+    if (r.humidity >= 75) addNotice(Notice('humid-$day', NoticeType.disease, 'High humidity: fungal disease risk', 'Field 1', t, 'F21'));
+    if (r.moisture < r.target.$1 && !r.pump) addNotice(Notice('dry-$day', NoticeType.soil, 'Soil moisture low in Field 1', 'Field 1', t, 'F21'));
+  }
 
   /// A new scan goes to the top of the history.
   void saveScan() {
@@ -102,8 +462,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> analyseCrops() async {
+    if (!canGetAdvice) throw const ApiException('You have used your free crop advice for this season.');
     advice = await services.crops.recommend(season: season, lastCrop: lastCrop, reading: hasDevice ? device.reading : noReading, report: useReport ? report : null);
-    notifyListeners();
+    update(() {
+      if (plan == 'Free') adviceUsed.add(seasonKey(season, now()));
+    });
   }
 
   static String _scanName(LeafResult r) => r.checked ? r.name : 'Leaf photo';
@@ -150,17 +513,18 @@ class AppState extends ChangeNotifier {
   }
 
   void _put(Scan old, ExpertCase e) {
-    final now = Scan(e.answer?.disease ?? old.name, old.when, e.answer == null ? 'Expert reviewing' : 'Answered', old.image, e.answer == null ? 'F53' : 'F54', bytes: old.bytes, result: old.result, expert: e);
+    final next = Scan(e.answer?.disease ?? old.name, old.when, e.answer == null ? 'Expert reviewing' : 'Answered', old.image, e.answer == null ? 'F53' : 'F54', bytes: old.bytes, result: old.result, expert: e);
     update(() {
-      scans = [for (final s in scans) s.expert?.id == e.id ? now : s];
-      if (openScan?.expert?.id == e.id) openScan = now;
+      scans = [for (final s in scans) s.expert?.id == e.id ? next : s];
+      if (openScan?.expert?.id == e.id) openScan = next;
     });
+    if (e.answer case final a?) addNotice(Notice('scan-${e.id}', NoticeType.expert, 'Answer from an agriculture expert', a.disease, a.at, 'F54'));
   }
 
   Timer? _answers;
   bool _checking = false;
 
-  /// Looks for answers while a photo waits. Push messages replace this in a later phase.
+  /// Looks for answers while a photo waits. Push messages are faster, but need Firebase.
   void _watchAnswers() {
     final waiting = scans.any((s) => s.expert != null && s.expert!.answer == null);
     if (!waiting) {
@@ -184,7 +548,7 @@ class AppState extends ChangeNotifier {
         }
         // Sent before the app was closed.
         final photo = await services.expert.photo(c.id);
-        final d = c.sentAt, today = DateTime.now().difference(d).inHours < 24 && DateTime.now().day == d.day;
+        final d = c.sentAt, today = sameDay(d, _clock());
         final s = Scan(_scanName(c.result), '${today ? 'Today' : shortDate(d)} · Field 1', 'Expert reviewing', Img.late, 'F53', bytes: photo, result: c.result, expert: c);
         update(() => scans = [s, ...scans]);
         _put(s, c);
@@ -200,19 +564,23 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _answers?.cancel();
+    device.removeListener(_watchDevice);
     super.dispose();
   }
 
   Future<void> analyseLeaf() async {
     openScan = null;
     leaf = await services.leaf.classify(leafImage, bytes: leafBytes);
-    if (!unlimitedScans) freeScansUsed++;
-    notifyListeners();
+    update(() {
+      if (_scanMonth != _month) {
+        _scanMonth = _month;
+        freeScansUsed = 0;
+      }
+      // A photo that nobody could check is not counted.
+      if (!unlimitedScans && leaf!.checked) freeScansUsed++;
+    });
   }
 }
 
 /// One app state for the whole app. Tests replace it with a fresh one.
 AppState app = AppState();
-
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
