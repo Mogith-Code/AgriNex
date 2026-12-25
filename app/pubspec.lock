@@ -7,7 +7,7 @@ packages:
       path: "../packages/agrinex_ui"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   args:
     dependency: transitive
     description:
@@ -115,7 +115,7 @@ packages:
     source: sdk
     version: "0.0.0"
   http:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: http
       sha256: "79f17b885a65319586e991fd2a5adaf1cb5d42e2a5c284ed9eb214fb7fa0346c"
