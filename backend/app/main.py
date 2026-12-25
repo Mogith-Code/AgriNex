@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import bookings, notices, payments, people, scans
+from . import admin, bookings, notices, payments, people, scans
 from . import schemas as s
 from . import weather
 from .auth import signed_in
@@ -117,13 +117,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     everyone = people.People(people.SEED if settings.seed else None) if dev else None
     visits = bookings.Bookings() if dev else None
     accounts = payments.Accounts() if dev else None
+    audit = admin.Audit(everyone.admins) if dev else None
     if dev:
         for uid, plan in everyone.sample_plans.items():
             accounts.plans[uid] = {"plan": plan, "yearly": False, "renewsAt": payments.add_months(people.now(), 1)}
     api.state.people = everyone
-    api.include_router(scans.routes(scans.MemoryStore() if dev else None, messages))
+    api.include_router(scans.routes(scans.MemoryStore() if dev else None, messages, audit))
     api.include_router(payments.routes(settings, accounts, messages))
     api.include_router(notices.routes(messages))
     api.include_router(people.routes(everyone, visits.taken if visits else None))
     api.include_router(bookings.routes(visits, everyone, messages))
+    api.include_router(admin.routes(everyone, visits, accounts, book, messages, audit))
     return api
