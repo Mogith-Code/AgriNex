@@ -34,7 +34,7 @@ class NewReport(In):
     pH: float = Field(ge=3, le=10)
     EC: float = Field(ge=0, le=20)
     testDate: str = Field(min_length=1, max_length=30)
-    lab: str = Field("HORDI", max_length=60)
+    lab: str = Field("Soil officer", max_length=60)
     notes: str = Field("", max_length=1000)
 
 
