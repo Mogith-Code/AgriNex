@@ -2,16 +2,17 @@ import 'package:app/kit/kit.dart';
 import 'package:app/main.dart';
 import 'package:app/routes.dart';
 import 'package:app/services/app_state.dart';
+import 'package:app/services/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> show(WidgetTester tester, String id, {Size size = const Size(440, 956), double text = 1}) async {
+Future<void> show(WidgetTester tester, String id, {Size size = const Size(440, 956), double text = 1, Services? services}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   tester.platformDispatcher.textScaleFactorTestValue = text;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
-  app = AppState();
+  app = AppState(services: services);
   await tester.pumpWidget(AgriNexApp(key: UniqueKey(), home: id));
   await tester.pump(const Duration(milliseconds: 500));
 }
