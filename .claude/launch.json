@@ -88,6 +88,20 @@
         "tool/run_api.py"
       ],
       "port": 8000
+    },
+    {
+      "name": "admin-live",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8106",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "admin/build/live"
+      ],
+      "port": 8106
     }
   ]
 }

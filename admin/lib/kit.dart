@@ -55,13 +55,16 @@ const _menu = [
 ];
 
 class Shell extends StatelessWidget {
-  const Shell({super.key, required this.active, required this.title, required this.subtitle, required this.children, this.actions, this.drawer, this.drawerWidth = 520, this.onCloseDrawer, this.dim = true});
+  const Shell({super.key, required this.active, required this.title, required this.subtitle, required this.children, this.actions, this.drawer, this.drawerWidth = 520, this.onCloseDrawer, this.dim = true, this.sample = true});
   final String active, title, subtitle;
   final List<Widget> children;
   final Widget? actions, drawer;
   final double drawerWidth;
   final VoidCallback? onCloseDrawer;
   final bool dim;
+
+  /// False when this page shows real records.
+  final bool sample;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -79,7 +82,7 @@ class Shell extends StatelessWidget {
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [Text(title, style: T.h1), if (AppConfig.dummyData) ...[hgap(12), const Tag('Sample data', bg: C.warnBg, fg: C.warnFg)]]),
+                            Row(children: [Text(title, style: T.h1), if (AppConfig.dummyData && sample) ...[hgap(12), const Tag('Sample data', bg: C.warnBg, fg: C.warnFg)]]),
                             gap(4),
                             Text(subtitle, style: T.small.ink2),
                           ]),

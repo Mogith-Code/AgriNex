@@ -1,5 +1,6 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'review_service.dart';
 
 /* SAMPLE DATA – not real people, payments or readings.
    Used only while `AppConfig.dummyData` is true. Firestore replaces it later. */
@@ -27,8 +28,12 @@ class ActiveOfficer {
 }
 
 class ReviewScan {
-  const ReviewScan(this.disease, this.confidence, this.district, this.date, this.order, this.image, this.farmer);
-  final String disease, confidence, district, date, image, farmer;
+  const ReviewScan(this.disease, this.confidence, this.district, this.date, this.order, this.image, this.farmer, {this.id, this.bytes, this.question = ''});
+  final String disease, confidence, district, date, image, farmer, question;
+
+  /// Set for photos from the backend. Sample scans have none.
+  final String? id;
+  final Uint8List? bytes;
   final int order;
 }
 
@@ -49,9 +54,39 @@ class Audit {
 }
 
 class AdminState extends ChangeNotifier {
-  AdminState() {
+  AdminState({ReviewService? reviews}) : reviews = reviews ?? (AppConfig.dummyExpert ? null : ReviewService(url: AppConfig.apiBaseUrl, headers: {if (AppConfig.dummyAuth) 'X-Dev-Role': 'admin'})) {
     if (AppConfig.dummyData) _sample();
+    if (this.reviews != null) {
+      scans.clear();
+      scansWaiting = 0;
+    }
   }
+
+  /// Null = sample scans.
+  final ReviewService? reviews;
+  bool reviewsFailed = false, _loading = false;
+
+  Future<void> loadReviews() async {
+    if (reviews == null || _loading) return;
+    _loading = true;
+    try {
+      final now = await reviews!.waiting();
+      update(() {
+        // Keep the same object for a scan that is open on the screen.
+        final old = {for (final s in scans) (s.id, s.order, s.question): s};
+        scans
+          ..clear()
+          ..addAll([for (final s in now) old[(s.id, s.order, s.question)] ?? s]);
+        scansWaiting = scans.length;
+        reviewsFailed = false;
+      });
+    } catch (_) {
+      update(() => reviewsFailed = true);
+    } finally {
+      _loading = false;
+    }
+  }
+
   bool signedIn = false;
   final farmers = <Farmer>[];
   final devices = <FieldDevice>[];
@@ -77,6 +112,12 @@ class AdminState extends ChangeNotifier {
         if (approve) activeOfficers.insert(0, ActiveOfficer(a.name, a.areas, 'New', '0', 'LKR 0'));
         log(approve ? 'Approved officer' : 'Rejected officer', 'Soil Officers', a.name);
       });
+
+  /// Throws when the answer could not be sent; the scan then stays in the list.
+  Future<void> sendAnswer(ReviewScan s, String disease, String advice) async {
+    if (s.id != null) await reviews!.answer(s.id!, disease, advice);
+    answer(s, disease);
+  }
 
   void answer(ReviewScan s, String disease) => update(() {
         scans.remove(s);
