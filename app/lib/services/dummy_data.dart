@@ -44,17 +44,20 @@ class DummyData {
     Officer('Kasun Perera', 'Kandapola', 'Mon 26 Oct', Img.kasun, '4.6', 54),
     Officer('Malini Fernando', 'Nanu Oya', 'Wed 28 Oct', Img.malini, '4.9', 112),
   ];
-  static const requests = [
-    FarmerRequest('Mogith Chandrakumar', 'Nuwara Eliya', '1 acre', 'Sat 24 Oct', 'Field 1', '11:00 AM'),
-    FarmerRequest('Asvinitha Thevaraja', 'Kandapola', '2 acres', 'Mon 26 Oct', 'Vegetable plot', '9:00 AM'),
-    FarmerRequest('Rubashalini Rubarajan', 'Nanu Oya', '0.5 acre', 'Wed 28 Oct', 'Field 1', '11:00 AM'),
-    FarmerRequest('Ruwan Silva', 'Nuwara Eliya', '3 acres', 'Sat 31 Oct', 'Vegetable plot', '2:00 PM'),
+  static final requests = [
+    FarmerRequest('Mogith Chandrakumar', 'Nuwara Eliya', '1 acre', DateTime(2026, 10, 24), 'Field 1', '11:00 AM'),
+    FarmerRequest('Asvinitha Thevaraja', 'Kandapola', '2 acres', DateTime(2026, 10, 26), 'Vegetable plot', '9:00 AM'),
+    FarmerRequest('Rubashalini Rubarajan', 'Nanu Oya', '0.5 acre', DateTime(2026, 10, 28), 'Field 1', '11:00 AM'),
+    FarmerRequest('Ruwan Silva', 'Nuwara Eliya', '3 acres', DateTime(2026, 10, 31), 'Vegetable plot', '2:00 PM'),
   ];
-  static const sentReports = [
-    SentReport('Ruwan Silva', 'Vegetable plot', 'Wed 21 Oct', '22 · 30 · 95'),
-    SentReport('Mogith Chandrakumar', 'Field 1 · Potato plot', 'Tue 20 Oct', '18 · 24 · 110'),
-    SentReport('Pradeep Senanayake', 'Potato field', 'Sat 17 Oct', '15 · 19 · 120'),
-    SentReport('Kumari Ratnayake', 'Carrot plot', 'Wed 14 Oct', '25 · 28 · 105'),
+
+  /// The calendar of the design already has the first two.
+  static List<FarmerRequest> get visits => [for (final r in requests.take(2)) r.as(VisitStatus.accepted)];
+  static final sentReports = [
+    SentReport('Ruwan Silva', 'Vegetable plot', DateTime(2026, 10, 21), const SoilReport(n: 22, p: 30, k: 95)),
+    SentReport('Mogith Chandrakumar', 'Field 1 · Potato plot', DateTime(2026, 10, 20), const SoilReport()),
+    SentReport('Pradeep Senanayake', 'Potato field', DateTime(2026, 10, 17), const SoilReport(n: 15, p: 19, k: 120)),
+    SentReport('Kumari Ratnayake', 'Carrot plot', DateTime(2026, 10, 14), const SoilReport(n: 25, p: 28, k: 105)),
   ];
   static const members = [('Sivakumar Rajan', 3), ('Kumari Ratnayake', 2), ('Pradeep Senanayake', 2), ('Nuwan Dissanayake', 2), ('Fathima Rizwan', 2), ('Lakshmi Murugan', 2), ('Chaminda Herath', 2), ('Dilshan Perera', 1), ('Janaki Wijeratne', 1), ('Thushara Bandara', 1)];
 }

@@ -38,7 +38,7 @@ class DummyAuth extends AuthService {
 
   /// A made-up name for the development backend, not the phone number.
   @override
-  Future<Map<String, String>> headers() async => {'X-Dev-User': _phone.endsWith(farmerPhone) ? 'farmer-1' : 'farmer-${_phone.codeUnits.fold(7, (a, c) => (a * 31 + c) % 1000003)}'};
+  Future<Map<String, String>> headers() async => {'X-Dev-User': _phone.endsWith(farmerPhone) ? 'farmer-1' : _phone.endsWith(officerPhone) ? 'officer-1' : 'farmer-${_phone.codeUnits.fold(7, (a, c) => (a * 31 + c) % 1000003)}'};
 }
 
 /// DUMMY checkout. Card is accepted; mobile wallet is declined, so both screens can be shown.

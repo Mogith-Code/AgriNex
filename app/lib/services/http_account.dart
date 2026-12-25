@@ -9,8 +9,9 @@ import 'services.dart';
 
 typedef Headers = Future<Map<String, String>> Function();
 
-class _Api {
-  _Api(this.url, this.headers, http.Client? client) : _http = client ?? http.Client();
+/// One call to the AgriNex backend.
+class Api {
+  Api(this.url, this.headers, http.Client? client) : _http = client ?? http.Client();
   final String url;
   final Headers headers;
   final http.Client _http;
@@ -23,9 +24,20 @@ class _Api {
     } on Exception {
       throw const ApiException('Could not reach AgriNex. Check your internet and try again.');
     }
-    if (r.statusCode == 501) throw const ApiException('This is not connected yet.');
-    if (r.statusCode >= 300) throw const ApiException('Something went wrong. Please try again.');
+    if (r.statusCode == 501) throw const ApiException('This is not connected yet.', 501);
+    if (r.statusCode >= 300) throw ApiException(_detail(r) ?? 'Something went wrong. Please try again.', r.statusCode);
     return r.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  /// The server writes a sentence for the person when it says no (4xx).
+  static String? _detail(http.Response r) {
+    if (r.statusCode >= 500) return null;
+    try {
+      final d = (jsonDecode(utf8.decode(r.bodyBytes)) as Map)['detail'];
+      return d is String ? d : null;
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -34,9 +46,9 @@ DateTime? _time(Object? v) => v is String ? DateTime.parse(v).toLocal() : null;
 /// Payments through the backend. The farmer pays on PayHere's own page, so the app never sees a card number.
 class HttpPayments extends PaymentService {
   HttpPayments({required String url, required Headers headers, http.Client? client, Future<bool> Function(Uri)? open, this.pause = const Duration(seconds: 3), this.patience = const Duration(minutes: 15)})
-      : _api = _Api(url, headers, client),
+      : _api = Api(url, headers, client),
         _open = open ?? ((u) => launchUrl(u, mode: LaunchMode.externalApplication));
-  final _Api _api;
+  final Api _api;
   final Future<bool> Function(Uri) _open;
   final Duration pause, patience;
   bool _stop = false;
@@ -92,9 +104,9 @@ class HttpPayments extends PaymentService {
 }
 
 class HttpNotices implements NoticeService {
-  HttpNotices({required String url, required Headers headers, http.Client? client}) : _api = _Api(url, headers, client);
-  final _Api _api;
-  static const _screens = {'payment': 'F64', 'expert': 'F54', 'report': 'F45', 'watering': 'F22', 'soil': 'F21', 'disease': 'F21', 'offline': 'F28'};
+  HttpNotices({required String url, required Headers headers, http.Client? client}) : _api = Api(url, headers, client);
+  final Api _api;
+  static const _screens = {'payment': 'F64', 'expert': 'F54', 'report': 'F45', 'watering': 'F22', 'soil': 'F21', 'disease': 'F21', 'offline': 'F28', 'booking': 'F43', 'alert': 'F57'};
 
   @override
   Future<List<Notice>> fetch() async => [

@@ -7,8 +7,11 @@ import 'services.dart';
 
 /// A message the farmer can read.
 class ApiException implements Exception {
-  const ApiException(this.message);
+  const ApiException(this.message, [this.status = 0]);
   final String message;
+
+  /// HTTP status of the answer. 0 = no answer.
+  final int status;
   @override
   String toString() => message;
 }

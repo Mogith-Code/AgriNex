@@ -39,6 +39,12 @@ class AppConfig {
   /// `false` = notifications from the backend, and push messages when the sign-in is real too.
   static const bool dummyNotices = bool.fromEnvironment('DUMMY_NOTICES', defaultValue: useDummy);
 
+  /// Soil officers, bookings and soil reports. `false` = through the backend.
+  static const bool dummyBookings = bool.fromEnvironment('DUMMY_BOOKINGS', defaultValue: useDummy);
+
+  /// Admin panel: farmers, officers, payments, crop rules and broadcasts. `false` = through the backend.
+  static const bool dummyAdmin = bool.fromEnvironment('DUMMY_ADMIN', defaultValue: useDummy);
+
   /// Crop advice from the backend at [apiBaseUrl].
   static const bool dummyCrops = bool.fromEnvironment('DUMMY_CROPS', defaultValue: dummyModels);
 

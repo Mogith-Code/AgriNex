@@ -7,6 +7,7 @@ import 'firebase_services.dart';
 import 'http_account.dart';
 import 'http_crops.dart';
 import 'http_expert.dart';
+import 'http_visits.dart';
 import 'leaf_model.dart';
 import 'models.dart';
 import 'realtime_device.dart';
@@ -134,12 +135,36 @@ abstract class ExpertService {
   Future<Uint8List> photo(String id);
 }
 
+/// What a farmer types when booking (F42).
+typedef Booking = ({Officer officer, DateTime day, String time, String field, double acres, String notes});
+
+/// Soil officers, visits and soil reports. The farmer and the officer use the same service.
+abstract class VisitService {
+  // Farmer
+  Future<void> saveProfile({required String name, required String phone, required String district, required double acres, required String lastCrop});
+  Future<void> linkDevice(String deviceId, String field);
+  Future<List<Officer>> officers();
+  Future<FarmerRequest> book(Booking b);
+  Future<List<FarmerRequest>> myVisits();
+  Future<FarmerRequest> cancel(String id);
+  Future<List<SentReport>> myReports();
+
+  // Soil officer. [me] is null when nobody applied with this number.
+  Future<OfficerAccount?> me();
+  Future<OfficerAccount> apply(OfficerAccount a, Uint8List certificate);
+  Future<OfficerAccount> edit(String areas, int fee);
+  Future<List<FarmerRequest>> requests();
+  Future<FarmerRequest> answer(String id, {required bool accept});
+  Future<SentReport> sendReport(String id, SoilReport r, String notes);
+  Future<List<SentReport>> sentReports();
+}
+
 /// The phone's photo gallery. Null when the farmer closes it.
 typedef Gallery = Future<XFile?> Function();
 
 class Services {
-  Services._(this.auth, this.payments, this.device, this.setup, this.crops, this.leaf, this.expert, this.gallery, this.notices, this.push);
-  factory Services({AuthService? auth, PaymentService? payments, DeviceService? device, DeviceSetup? setup, CropService? crops, LeafDoctorClassifier? leaf, ExpertService? expert, Gallery? gallery, NoticeService? notices, PushService? push}) {
+  Services._(this.auth, this.payments, this.device, this.setup, this.crops, this.leaf, this.expert, this.gallery, this.notices, this.push, this.visits);
+  factory Services({AuthService? auth, PaymentService? payments, DeviceService? device, DeviceSetup? setup, CropService? crops, LeafDoctorClassifier? leaf, ExpertService? expert, Gallery? gallery, NoticeService? notices, PushService? push, VisitService? visits}) {
     const api = AppConfig.apiBaseUrl;
     final a = auth ?? (AppConfig.dummyAuth ? DummyAuth() : FirebaseSignIn());
     return Services._(
@@ -154,6 +179,7 @@ class Services {
       notices ?? (AppConfig.dummyNotices ? DummyNotices() : HttpNotices(url: api, headers: a.headers)),
       // Push messages need Firebase, so they start together with the real sign-in.
       push ?? (AppConfig.dummyNotices || AppConfig.dummyAuth ? DummyPush() : FirebasePush()),
+      visits ?? (AppConfig.dummyBookings ? null : HttpVisits(url: api, headers: a.headers)),
     );
   }
 
@@ -167,6 +193,9 @@ class Services {
   final Gallery gallery;
   final NoticeService notices;
   final PushService push;
+
+  /// Null = the sample officers and visits of the design.
+  final VisitService? visits;
 }
 
 class _OfflineDevice extends DeviceService {

@@ -32,6 +32,7 @@ class _AgriNexAppState extends State<AgriNexApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     AppState.onNotice = _show;
     AppState.onOpenPush = _open;
+    AppState.onSignedOut = _signedOut;
   }
 
   @override
@@ -39,6 +40,7 @@ class _AgriNexAppState extends State<AgriNexApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     if (AppState.onNotice == _show) AppState.onNotice = null;
     if (AppState.onOpenPush == _open) AppState.onOpenPush = null;
+    if (AppState.onSignedOut == _signedOut) AppState.onSignedOut = null;
     super.dispose();
   }
 
@@ -48,6 +50,11 @@ class _AgriNexAppState extends State<AgriNexApp> with WidgetsBindingObserver {
   }
 
   void _open(String screen) => _nav.currentState?.pushNamed('/$screen');
+
+  void _signedOut(String reason) {
+    _nav.currentState?.pushNamedAndRemoveUntil('/F08', (_) => false);
+    _messages.currentState?.showSnackBar(SnackBar(content: Text(reason, style: T.sub.c(C.white)), backgroundColor: C.forest, behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 8), persist: false));
+  }
 
   void _show(Notice n) {
     _messages.currentState

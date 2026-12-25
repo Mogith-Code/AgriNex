@@ -16,10 +16,9 @@ import 'services.dart';
 class AppState extends ChangeNotifier {
   AppState({Services? services, LocalStore? store, DateTime Function()? clock}) : services = services ?? Services(), store = store ?? MemoryStore(), _clock = clock ?? DateTime.now {
     if (AppConfig.dummyData) {
-      requests = List.of(DummyData.requests);
-      sentReports = List.of(DummyData.sentReports);
       officers = DummyData.officers;
     }
+    _sampleOfficer();
     _newAccount(demo: AppConfig.dummyData);
     device.addListener(_watchDevice);
   }
@@ -99,7 +98,17 @@ class AppState extends ChangeNotifier {
   /// The plan saved on F38. Null shows the sample plans.
   List<PlanSeason>? savedPlan;
   Officer? officer;
-  String visitDay = 'Sat 24', visitTime = '11:00 AM';
+
+  /// Chosen on F42.
+  DateTime visitDay = DateTime(2026, 10, 24);
+  String visitTime = '11:00 AM', visitNotes = 'Potato was harvested last week';
+
+  /// The farmer's visits, newest first, and the one on F43. Null shows what was chosen on F42.
+  List<FarmerRequest> myVisits = [];
+  FarmerRequest? openVisit;
+
+  /// The report on F45. Null shows the sample.
+  SentReport? newReport;
 
   // Leaf Doctor
   String leafImage = Img.late;
@@ -118,8 +127,16 @@ class AppState extends ChangeNotifier {
   // Lists
   List<Scan> scans = [];
   List<Officer> officers = [];
-  List<FarmerRequest> requests = [];
+
+  /// The soil officer's lists. [visits] are accepted, [doneVisits] have a report.
+  List<FarmerRequest> requests = [], visits = [], doneVisits = [];
   List<SentReport> sentReports = [];
+
+  /// The signed-in soil officer. Null with the sample officer.
+  OfficerAccount? me;
+
+  /// True when officers and visits come from the backend.
+  bool get liveVisits => services.visits != null;
   FarmerRequest? openRequest;
   List<Notice> notices = [];
   int get newNotices => notices.where((n) => !n.read && sameDay(n.at, now())).length;
@@ -129,6 +146,16 @@ class AppState extends ChangeNotifier {
     change();
     _save();
     notifyListeners();
+  }
+
+  void _sampleOfficer() {
+    final sample = AppConfig.dummyData && !liveVisits;
+    requests = sample ? List.of(DummyData.requests) : [];
+    visits = sample ? DummyData.visits : [];
+    doneVisits = [];
+    sentReports = sample ? List.of(DummyData.sentReports) : [];
+    me = null;
+    openRequest = null;
   }
 
   // ---------- Account ----------
@@ -153,6 +180,8 @@ class AppState extends ChangeNotifier {
     scans = demo ? List.of(DummyData.scans) : [];
     openPayment = null;
     openScan = null;
+    myReports = [];
+    openReport = null;
     payError = '';
     freeScansUsed = demo ? freeScansPerMonth : 0;
     _scanMonth = _month;
@@ -162,6 +191,11 @@ class AppState extends ChangeNotifier {
     savedPlan = null;
     advice = null;
     useReport = false;
+    myVisits = [];
+    visitNotes = liveVisits ? '' : 'Potato was harvested last week';
+    openVisit = null;
+    newReport = null;
+    report = const SoilReport();
     settingUp = false;
     fieldName = 'Field 1, Potato plot';
     alerts = {'Watering alerts': true, 'Soil warnings': true, 'Device offline': true, 'Disease risk': true, 'Payment updates': false};
@@ -223,6 +257,11 @@ class AppState extends ChangeNotifier {
       known = AppConfig.dummyAuth && AppConfig.dummyData && _digits(phone) == DummyAuth.farmerPhone;
       _newAccount(demo: known);
     }
+    if (role == Role.officer && liveVisits) {
+      _sampleOfficer();
+      sampleTime = false;
+      notices = [];
+    }
     signedIn = true;
     if (AppConfig.dummyAuth) store.write('session', jsonEncode([phone, role.name]));
     update(() {});
@@ -236,9 +275,17 @@ class AppState extends ChangeNotifier {
       var who = await services.auth.restore().timeout(const Duration(seconds: 6));
       final auth = services.auth;
       if (who == null && auth is DummyAuth) {
-        if (jsonDecode(store.read('session') ?? 'null') case [final String phone, String _]) who = (phone, auth.as(phone));
+        if (jsonDecode(store.read('session') ?? 'null') case [final String phone, final String role]) {
+          auth.as(phone);
+          who = (phone, roleNamed(role));
+        }
       }
-      if (who != null) enter(who.$2, who.$1);
+      if (who == null) return;
+      if (liveVisits && who.$2 == Role.officer) {
+        await enterOfficer(who.$1);
+        return;
+      }
+      enter(who.$2, who.$1);
     } catch (_) {
       // Not signed in, or no internet. The person can sign in again.
     }
@@ -274,6 +321,7 @@ class AppState extends ChangeNotifier {
     _answers?.cancel();
     _answers = null;
     _newAccount(demo: AppConfig.dummyData);
+    _sampleOfficer();
     phone = AppConfig.dummyAuth ? '77 123 4567' : '';
     notifyListeners();
   }
@@ -347,6 +395,19 @@ class AppState extends ChangeNotifier {
     if (_wants(n)) onNotice?.call(n);
   }
 
+  /// Opens the officer app with a real account. Returns its first screen, or null when nobody applied with this number.
+  Future<String?> enterOfficer(String phone) async {
+    final a = await services.visits!.me();
+    if (a == null) return null;
+    if (!a.active) {
+      update(() => me = a);
+      return 'O03';
+    }
+    enter(Role.officer, phone);
+    update(() => me = a);
+    return 'O04';
+  }
+
   void readNotices([Notice? one]) {
     final ids = [for (final n in notices) if (!n.read && (one == null || n.id == one.id)) n.id];
     if (ids.isEmpty) return;
@@ -357,7 +418,10 @@ class AppState extends ChangeNotifier {
   /// Picks the scan or payment that belongs to a notification. Returns the screen to open.
   String openNotice(Notice n) {
     readNotices(n);
+    if (role == Role.officer) return _officerNotice(n);
     update(() {
+      if (n.type == NoticeType.booking) openVisit = myVisits.where((v) => 'answer-${v.id}' == n.id).firstOrNull;
+      if (n.type == NoticeType.report) newReport = myReports.where((r) => 'report-${r.id}' == n.id).firstOrNull;
       if (n.type == NoticeType.payment) openPayment = payments.where((p) => 'pay-${p.id}' == n.id).firstOrNull;
       if (n.type == NoticeType.expert) {
         final s = scans.where((s) => 'scan-${s.expert?.id}' == n.id).firstOrNull;
@@ -369,6 +433,13 @@ class AppState extends ChangeNotifier {
       }
     });
     return n.screen;
+  }
+
+  String _officerNotice(Notice n) {
+    final r = requests.where((r) => 'booking-${r.id}' == n.id).firstOrNull;
+    if (r == null) return n.id.startsWith('application-') ? 'O04' : 'O07';
+    update(() => openRequest = r);
+    return 'O06';
   }
 
   void setAlert(String name, bool on) {
@@ -384,8 +455,11 @@ class AppState extends ChangeNotifier {
   /// What to do when a push message is opened. Set by the running app.
   static void Function(String screen)? onOpenPush;
 
+  /// The server closed the session. Set by the running app.
+  static void Function(String reason)? onSignedOut;
+
   Future<void> _online() async {
-    if (role != Role.farmer) return;
+    if (role != Role.farmer && !liveVisits) return;
     try {
       _pushToken = await services.push.start(
         onMessage: refreshAccount,
@@ -408,7 +482,10 @@ class AppState extends ChangeNotifier {
 
   /// Plan, payments and notifications from the server. Quiet when there is no internet.
   Future<void> refreshAccount() async {
-    if (!signedIn || role != Role.farmer) return;
+    if (!signedIn) return;
+    if (role == Role.officer) return refreshOfficer();
+    await syncProfile();
+    if (!signedIn) return;
     try {
       final who = phone, p = await services.payments.plan(), h = await services.payments.history();
       if (who != phone || !signedIn) return; // somebody else signed in meanwhile
@@ -423,6 +500,11 @@ class AppState extends ChangeNotifier {
       // Keep what we have.
     }
     checkPlan();
+    await refreshVisits();
+    await _news();
+  }
+
+  Future<void> _news() async {
     try {
       final who = phone, news = await services.notices.fetch();
       if (who != phone || !signedIn) return;
@@ -435,6 +517,126 @@ class AppState extends ChangeNotifier {
       // Try again next time.
     }
   }
+
+  // ---------- Soil officers and visits ----------
+
+  /// All soil reports of this farmer, newest first.
+  List<SentReport> myReports = [];
+
+  /// Gives the server the profile, so officers and the admin see it. Quiet when there is no internet.
+  Future<void> syncProfile() async {
+    if (!liveVisits || name.trim().isEmpty) return;
+    try {
+      await _sendProfile();
+      if (hasDevice) await services.visits!.linkDevice(deviceId, fieldName.trim());
+    } on ApiException catch (e) {
+      if (e.status != 403) return;
+      // The admin paused this account. The device keeps watering by itself.
+      await signOut();
+      onSignedOut?.call(e.message);
+    } catch (_) {
+      // Sent again at the next refresh.
+    }
+  }
+
+  Future<void> _sendProfile() => services.visits!.saveProfile(name: name.trim(), phone: '0${_digits(phone)}', district: district, acres: landAcres, lastCrop: lastCrop);
+
+  /// Throws when the device belongs to another farmer.
+  Future<void> linkDevice() async {
+    if (!liveVisits) return;
+    await _sendProfile();
+    await services.visits!.linkDevice(deviceId, fieldName.trim());
+  }
+
+  Future<void> refreshVisits() async {
+    if (!liveVisits) return;
+    try {
+      final who = phone, v = await services.visits!.myVisits(), r = await services.visits!.myReports();
+      if (who != phone || !signedIn) return;
+      update(() {
+        // A new report from an officer replaces the values of the last one.
+        if (r.isNotEmpty && r.first.id != newReport?.id && !myReports.any((x) => x.id == r.first.id)) {
+          newReport = r.first;
+          report = r.first.values;
+        }
+        myVisits = v;
+        myReports = r;
+        if (openVisit != null) openVisit = v.where((x) => x.id == openVisit!.id).firstOrNull ?? openVisit;
+      });
+    } catch (_) {
+      // Keep what we have.
+    }
+  }
+
+  /// Throws when the list cannot be loaded.
+  Future<void> loadOfficers() async {
+    if (!liveVisits) return;
+    final list = await services.visits!.officers();
+    update(() => officers = list);
+  }
+
+  Future<void> book() async {
+    if (!liveVisits) return;
+    await _sendProfile();
+    final v = await services.visits!.book((officer: officer!, day: visitDay, time: visitTime, field: fieldName.trim(), acres: landAcres, notes: visitNotes.trim()));
+    update(() {
+      openVisit = v;
+      myVisits = [v, ...myVisits];
+    });
+  }
+
+  Future<void> cancelVisit() async {
+    final v = await services.visits!.cancel(openVisit!.id);
+    update(() {
+      openVisit = v;
+      myVisits = [for (final x in myVisits) x.id == v.id ? v : x];
+    });
+  }
+
+  Future<void> refreshOfficer() async {
+    if (!liveVisits) return;
+    try {
+      final who = phone, s = services.visits!, a = await s.me(), all = await s.requests(), sent = await s.sentReports();
+      if (who != phone || !signedIn) return;
+      update(() {
+        me = a ?? me;
+        List<FarmerRequest> only(VisitStatus x) => [for (final r in all) if (r.status == x) r];
+        requests = only(VisitStatus.requested);
+        visits = only(VisitStatus.accepted);
+        doneVisits = only(VisitStatus.done);
+        sentReports = sent;
+      });
+    } catch (_) {
+      // Keep what we have.
+    }
+    await _news();
+  }
+
+  Future<void> answerRequest(FarmerRequest r, {required bool accept}) async {
+    final v = liveVisits ? await services.visits!.answer(r.id, accept: accept) : r.as(accept ? VisitStatus.accepted : VisitStatus.declined);
+    bool same(FarmerRequest x) => x.id == r.id && x.name == r.name;
+    update(() {
+      requests = [for (final x in requests) if (!same(x)) x];
+      if (accept && !visits.any(same)) visits = [...visits, v]..sort((a, b) => a.day != b.day ? a.day.compareTo(b.day) : visitTimes.indexOf(a.time) - visitTimes.indexOf(b.time));
+      openRequest = v;
+    });
+  }
+
+  Future<void> sendReport(FarmerRequest r, String field, SoilReport values, String notes) async {
+    final s = liveVisits ? await services.visits!.sendReport(r.id, values, notes) : SentReport(r.name, field, now(), values, notes: notes);
+    update(() {
+      report = values;
+      openReport = s;
+      sentReports = [s, ...sentReports];
+      if (liveVisits) {
+        visits = [for (final x in visits) if (x.id != r.id) x];
+        doneVisits = [...doneVisits, r.as(VisitStatus.done)];
+      }
+    });
+  }
+
+  /// The report on O09. Null shows the sample.
+  SentReport? openReport;
 
   bool _wasPumping = false, _wasOnline = false;
 

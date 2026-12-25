@@ -162,19 +162,53 @@ class Plan {
 }
 
 class Officer {
-  const Officer(this.name, this.area, this.next, this.photo, this.rating, this.reviews, {this.fee = 1500});
-  final String name, area, next, photo, rating;
+  const Officer(this.name, this.area, this.next, this.photo, this.rating, this.reviews, {this.fee = 1500, this.uid = '', this.taken = const {}});
+  final String name, area, next, rating;
+
+  /// Null shows the initials.
+  final String? photo;
   final int reviews, fee;
+
+  /// Empty for the sample officers.
+  final String uid;
+
+  /// Booked times, e.g. `2026-10-24 11:00 AM`.
+  final Set<String> taken;
 }
 
+/// The soil officer who is signed in, or who applied (O03, O13).
+class OfficerAccount {
+  const OfficerAccount({required this.name, required this.phone, required this.district, required this.areas, required this.qualification, required this.fee, required this.status, this.reason = '', this.rating, this.reviews = 0, this.visits = 0, this.since});
+  final String name, phone, district, areas, qualification, status, reason;
+  final int fee, reviews, visits;
+  final double? rating;
+  final DateTime? since;
+  bool get active => status == 'active';
+}
+
+const visitTimes = ['9:00 AM', '11:00 AM', '2:00 PM'];
+
+enum VisitStatus { requested, accepted, declined, cancelled, done }
+
+/// A soil test that a farmer asked for. The officer and the farmer see the same one.
 class FarmerRequest {
-  const FarmerRequest(this.name, this.area, this.size, this.date, this.field, this.time);
-  final String name, area, size, date, field, time;
+  FarmerRequest(this.name, this.area, this.size, this.day, this.field, this.time,
+      {this.id = '', this.status = VisitStatus.requested, this.lastCrop = 'Potato', this.phone = '+94 77 ••• 4567', this.fee = 1500, this.notes = '', this.officer = ''});
+  final String name, area, size, field, time, id, lastCrop, phone, notes, officer;
+  final DateTime day;
+  final VisitStatus status;
+  final int fee;
+
+  /// Sat 24 Oct
+  String get date => weekDate(day);
+  FarmerRequest as(VisitStatus s) => FarmerRequest(name, area, size, day, field, time, id: id, status: s, lastCrop: lastCrop, phone: phone, fee: fee, notes: notes, officer: officer);
 }
 
 class SentReport {
-  const SentReport(this.name, this.field, this.date, this.npk);
-  final String name, field, date, npk;
+  const SentReport(this.name, this.field, this.at, this.values, {this.notes = '', this.officer = '', this.id = ''});
+  final String name, field, notes, officer, id;
+  final DateTime at;
+  final SoilReport values;
 }
 
 /// LKR 100 goes to AgriNex; the officer keeps the visit fee.

@@ -11,6 +11,10 @@ String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1].substring(0, 3)
 /// 19 Oct 2026
 String mediumDate(DateTime d) => '${shortDate(d)} ${d.year}';
 
+/// Mon 19 Oct
+String weekDate(DateTime d) => '${_days[d.weekday - 1].substring(0, 3)} ${shortDate(d)}';
+String monthName(DateTime d) => _months[d.month - 1];
+
 /// Monday, 19 October
 String dayName(DateTime d) => '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
 
@@ -65,7 +69,9 @@ enum NoticeType {
   disease('Disease risk'),
   payment('Payment updates'),
   expert(null),
-  report(null);
+  report(null),
+  booking(null),
+  alert(null);
 
   const NoticeType(this.setting);
   final String? setting;
