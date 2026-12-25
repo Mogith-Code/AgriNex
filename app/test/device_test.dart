@@ -228,5 +228,18 @@ void main() {
       expect(cloud.urls.last.path, '/status');
       await close(tester);
     });
+    testWidgets('less water is sent to the device, and shown when the device confirms it', (tester) async {
+      final cloud = await open(tester, 'F50');
+      expect(app.device.lessWater, isFalse);
+      final r = app.device.setLessWater(true);
+      await tester.pump(const Duration(seconds: 2));
+      expect(await r, CommandResult.done);
+      expect(cloud.commands.last['lessHours'], 48);
+      expect(cloud.commands.last.containsKey('mode'), isFalse);
+      cloud.live['lessUntil'] = 1790000000000;
+      await tester.pump(const Duration(seconds: 4));
+      expect(app.device.lessWater, isTrue);
+      await close(tester);
+    });
   });
 }

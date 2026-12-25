@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../packages/agrinex_ui/test/icons_test.dart' as icons;
 import 'crops_test.dart' as crops;
 import 'device_test.dart' as device;
+import 'leaf_test.dart' as leaf;
 import 'screens_test.dart' as screens;
 import 'services_test.dart' as services;
 import 'watering_rules_test.dart' as watering;
@@ -22,5 +23,6 @@ void main() {
   services.main();
   crops.main();
   device.main();
+  leaf.main();
   screens.main();
 }
