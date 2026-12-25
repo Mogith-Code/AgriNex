@@ -50,13 +50,15 @@ Demo payment: Card works, Mobile wallet fails, so both result screens can be sho
 | `DUMMY_DEVICE` | Field device readings and pump |
 | `DUMMY_MODELS` | Crop advice and Leaf Doctor (or only one: `DUMMY_CROPS`, `DUMMY_LEAF`) |
 | `DUMMY_CAMERA` | Phone camera, gallery and QR scanner. `true` = sample leaf photos |
+| `DUMMY_BOOKINGS` | Soil officers, bookings, visits and soil reports in the app |
+| `DUMMY_ADMIN` | Admin panel: farmers, devices, officers, payments, crop rules, broadcasts and audit log |
 | `DUMMY_EXPERT` | "Ask an expert" in the app and Leaf Doctor Review in the admin panel |
 
 ```powershell
 flutter run --dart-define=DUMMY_AUTH=false
 ```
 
-The field device, crop advice, camera, expert review, payments and notifications are connected so far. The Firebase sign-in is written but needs your project (see below). `DUMMY_LEAF=false` needs the trained model files. Any other switch set to `false` shows a "not connected" message, never made-up data.
+The field device, crop advice, camera, expert review, payments, notifications, soil officers and the admin panel are connected so far. The Firebase sign-in is written but needs your project (see below). `DUMMY_LEAF=false` needs the trained model files. Any other switch set to `false` shows a "not connected" message, never made-up data.
 
 ## Live device without hardware
 
@@ -107,6 +109,23 @@ cd app; flutter run -d chrome --dart-define=DUMMY_PAYMENTS=false --dart-define=D
 
 Without PayHere keys the backend shows its own test page with Approve, Decline and Cancel. No money is taken. To use the PayHere sandbox, see [backend/README.md](backend/README.md).
 
+## Soil officers and admin panel
+
+Start the backend with `python tool/run_api.py` and the simulated device with `node tool/device_sim/server.mjs`. Then:
+
+```powershell
+cd app; flutter run -d chrome --dart-define=DUMMY_BOOKINGS=false --dart-define=DUMMY_NOTICES=false
+```
+```powershell
+cd admin; flutter run -d chrome --dart-define=DUMMY_ADMIN=false --dart-define=DUMMY_EXPERT=false --dart-define=DUMMY_DEVICE=false --dart-define=RTDB_URL=http://localhost:8200
+```
+
+1. As a farmer: Crops → Get a soil test → Soil officer → Book.
+2. As the soil officer: sign in with `71 234 5678`, accept the request and send the report.
+3. In the admin panel: approve officers, pause a farmer, change a crop rule or send an alert.
+
+The backend starts with a few sample people from `seed/demo.json`. The admin panel marks them "Sample". Set `SEED=false` in the backend to start empty.
+
 ## Add Firebase later
 
 1. Make the Firebase project, switch on Phone sign-in and add test phone numbers.
@@ -117,7 +136,7 @@ Without PayHere keys the backend shows its own test page with Approve, Decline a
 flutter run --dart-define=DUMMY_AUTH=false --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
 ```
 
-The backend then needs `FIREBASE_PROJECT_ID` and no `DUMMY_AUTH`. Payments, notifications and expert review answer "not connected yet" in this mode until the Firestore store is written.
+The backend then needs `FIREBASE_PROJECT_ID` and no `DUMMY_AUTH`. All saved records (payments, notifications, expert review, bookings and admin) answer "not connected yet" in this mode until the Firestore store is written.
 
 ## Tests
 

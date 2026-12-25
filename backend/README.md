@@ -26,6 +26,7 @@ See `.env.example`. They are environment variables.
 | `X-Dev-User`, `X-Dev-Role` | Not settings but request headers. With `DUMMY_AUTH` they choose who is calling. Ignored with real sign-in |
 | `FIREBASE_PROJECT_ID` | Needed when `DUMMY_AUTH` is not `true` |
 | `MODEL_SOURCE` | `rules` (now) or `trained` (needs the files in `MODEL_DIR` and `requirements-ml.txt`) |
+| `SEED` | `true` = start with the sample people in `seed/demo.json` (default, only with `DUMMY_AUTH`) |
 | `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` | From the PayHere account. Always both. Keep the secret in `.env` or the cloud settings, never in Git |
 | `PAYHERE_LIVE` | `false` = sandbox (default), `true` = real money |
 | `PAYHERE_EMAIL` | PayHere needs an email address for each payment. Farmers have none, so this one is used |
@@ -64,8 +65,20 @@ With `DUMMY_AUTH` and no PayHere keys, a test page replaces PayHere. It sends th
 
 Plans, payments and notifications are kept in memory and are forgotten when the backend stops. Without `DUMMY_AUTH` these calls answer 501 until the Firestore store is added.
 
+## Soil officers and visits
+
+- An officer applies with `POST /v1/officer/apply` and works after an admin approves. Only admins can open the certificate photo.
+- A farmer books 2 to 30 days ahead at 9:00 AM, 11:00 AM or 2:00 PM. One officer cannot be booked twice for the same time.
+- The officer sees the farmer's phone number only after accepting.
+- Only an accepted visit can get a soil report. `/v1/recommend/crop` can then use its `soilReportId`.
+- The booking fee is shown but **not collected**. The design has no payment step for a visit.
+
+## Admin
+
+All `/v1/admin` calls need the `admin` role. Each change is written to the audit log with the admin, time and IP address. A changed crop rule is used for the next crop advice. A paused farmer gets 403 on every call.
+
 ## Not here yet
 
-- Broadcast messages (Phase 6).
-- Reading saved soil reports and admin crop rules from Firestore. Send `soilReport` in the request for now.
+- The Firestore store. People, bookings, reports, rules and the audit log are in memory and are lost when the backend stops.
+- Sending a broadcast at a later time. It needs a scheduler.
 - `MODEL_SOURCE=trained` in Docker: build with `--build-arg ML=1` and give the model folder with `MODEL_DIR`.

@@ -738,6 +738,945 @@
           }
         }
       }
+    },
+    "/v1/profile": {
+      "post": {
+        "tags": [
+          "Farmers and officers"
+        ],
+        "summary": "Save Profile",
+        "operationId": "save_profile_v1_profile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Profile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/device": {
+      "post": {
+        "tags": [
+          "Farmers and officers"
+        ],
+        "summary": "Link Device",
+        "description": "After the QR code was scanned. A device has only one farmer.",
+        "operationId": "link_device_v1_device_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Device"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officers": {
+      "get": {
+        "tags": [
+          "Farmers and officers"
+        ],
+        "summary": "Officers",
+        "description": "Approved officers. `taken` has the times that are already booked.",
+        "operationId": "officers_v1_officers_get",
+        "parameters": [
+          {
+            "name": "district",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "District"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Officer"
+                  },
+                  "title": "Response Officers V1 Officers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officer/me": {
+      "get": {
+        "tags": [
+          "Farmers and officers"
+        ],
+        "summary": "My Officer",
+        "operationId": "my_officer_v1_officer_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnOfficer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officer/apply": {
+      "post": {
+        "tags": [
+          "Farmers and officers"
+        ],
+        "summary": "Apply",
+        "operationId": "apply_v1_officer_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Apply"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnOfficer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officer/profile": {
+      "post": {
+        "tags": [
+          "Farmers and officers"
+        ],
+        "summary": "Edit",
+        "description": "Name, district and qualification were checked by an admin, so they stay.",
+        "operationId": "edit_v1_officer_profile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfficerEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnOfficer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bookings": {
+      "get": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "Mine",
+        "description": "Newest first.",
+        "operationId": "mine_v1_bookings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Booking"
+                  },
+                  "type": "array",
+                  "title": "Response Mine V1 Bookings Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "Book",
+        "description": "No payment is taken here. The design has no checkout for bookings.",
+        "operationId": "book_v1_bookings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBooking"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bookings/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "Cancel",
+        "operationId": "cancel_v1_bookings__id__cancel_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reports": {
+      "get": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "My Reports",
+        "description": "Newest first.",
+        "operationId": "my_reports_v1_reports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Report"
+                  },
+                  "type": "array",
+                  "title": "Response My Reports V1 Reports Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officer/bookings": {
+      "get": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "Requests",
+        "description": "All requests and visits, the next visit first.",
+        "operationId": "requests_v1_officer_bookings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Booking"
+                  },
+                  "type": "array",
+                  "title": "Response Requests V1 Officer Bookings Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officer/bookings/{id}/report": {
+      "post": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "Send Report",
+        "description": "Finishes the visit and gives the farmer the soil values. Must stay above the accept/decline route, which also matches this path.",
+        "operationId": "send_report_v1_officer_bookings__id__report_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officer/bookings/{id}/{decision}": {
+      "post": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "Decide",
+        "operationId": "decide_v1_officer_bookings__id___decision__post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "decision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "accept",
+                "decline"
+              ],
+              "type": "string",
+              "title": "Decision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/officer/reports": {
+      "get": {
+        "tags": [
+          "Soil tests"
+        ],
+        "summary": "Sent",
+        "description": "Newest first.",
+        "operationId": "sent_v1_officer_reports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Report"
+                  },
+                  "type": "array",
+                  "title": "Response Sent V1 Officer Reports Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/farmers": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Farmers",
+        "operationId": "farmers_v1_admin_farmers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminFarmer"
+                  },
+                  "type": "array",
+                  "title": "Response Farmers V1 Admin Farmers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/farmers/{uid}/{change}": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Suspend",
+        "description": "A suspended farmer cannot use the API. The device keeps watering by its own rules.",
+        "operationId": "suspend_v1_admin_farmers__uid___change__post",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Uid"
+            }
+          },
+          {
+            "name": "change",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "suspend",
+                "activate"
+              ],
+              "type": "string",
+              "title": "Change"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminFarmer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/officers": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Officers",
+        "description": "Newest application first.",
+        "operationId": "officers_v1_admin_officers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminOfficer"
+                  },
+                  "type": "array",
+                  "title": "Response Officers V1 Admin Officers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/officers/{uid}/certificate": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Certificate",
+        "operationId": "certificate_v1_admin_officers__uid__certificate_get",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Uid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/officers/{uid}/approve": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Approve",
+        "operationId": "approve_v1_admin_officers__uid__approve_post",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Uid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOfficer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/officers/{uid}/reject": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reject",
+        "operationId": "reject_v1_admin_officers__uid__reject_post",
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Uid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reject"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOfficer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/payments": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Payments",
+        "description": "Newest first. Payments that were never finished are left out.",
+        "operationId": "payments_v1_admin_payments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminPayment"
+                  },
+                  "type": "array",
+                  "title": "Response Payments V1 Admin Payments Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/crop-rules": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Crop Rules",
+        "operationId": "crop_rules_v1_admin_crop_rules_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CropRule"
+                  },
+                  "type": "array",
+                  "title": "Response Crop Rules V1 Admin Crop Rules Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Save Rule",
+        "description": "Changes a crop, or adds a new one. The next crop advice already uses it.",
+        "operationId": "save_rule_v1_admin_crop_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CropRule"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/broadcast": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Broadcast",
+        "description": "Sends one message to all farmers, a district or a plan. Suspended farmers are left out.",
+        "operationId": "broadcast_v1_admin_broadcast_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBroadcast"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Broadcast"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/alerts": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Alerts",
+        "description": "Newest first.",
+        "operationId": "alerts_v1_admin_alerts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Broadcast"
+                  },
+                  "type": "array",
+                  "title": "Response Alerts V1 Admin Alerts Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/audit": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Log",
+        "description": "Newest first.",
+        "operationId": "log_v1_admin_audit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AuditRow"
+                  },
+                  "type": "array",
+                  "title": "Response Log V1 Admin Audit Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -772,6 +1711,253 @@
           "renewsAt"
         ],
         "title": "Account"
+      },
+      "AdminFarmer": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "landAcres": {
+            "type": "number",
+            "title": "Landacres"
+          },
+          "lastCrop": {
+            "type": "string",
+            "title": "Lastcrop"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "renewsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renewsat"
+          },
+          "deviceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deviceid"
+          },
+          "fieldName": {
+            "type": "string",
+            "title": "Fieldname"
+          },
+          "joinedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Joinedat"
+          },
+          "suspended": {
+            "type": "boolean",
+            "title": "Suspended"
+          },
+          "sample": {
+            "type": "boolean",
+            "title": "Sample"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "name",
+          "phone",
+          "district",
+          "landAcres",
+          "lastCrop",
+          "plan",
+          "renewsAt",
+          "deviceId",
+          "fieldName",
+          "joinedAt",
+          "suspended",
+          "sample"
+        ],
+        "title": "AdminFarmer"
+      },
+      "AdminOfficer": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "areas": {
+            "type": "string",
+            "title": "Areas"
+          },
+          "qualification": {
+            "type": "string",
+            "title": "Qualification"
+          },
+          "visitFee": {
+            "type": "integer",
+            "title": "Visitfee"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Reviews"
+          },
+          "visits": {
+            "type": "integer",
+            "title": "Visits"
+          },
+          "earnings": {
+            "type": "integer",
+            "title": "Earnings",
+            "description": "Visit fees of this month, LKR"
+          },
+          "appliedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Appliedat"
+          },
+          "hasCertificate": {
+            "type": "boolean",
+            "title": "Hascertificate"
+          },
+          "sample": {
+            "type": "boolean",
+            "title": "Sample"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "name",
+          "phone",
+          "district",
+          "areas",
+          "qualification",
+          "visitFee",
+          "status",
+          "reason",
+          "rating",
+          "reviews",
+          "visits",
+          "earnings",
+          "appliedAt",
+          "hasCertificate",
+          "sample"
+        ],
+        "title": "AdminOfficer"
+      },
+      "AdminPayment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "farmer": {
+            "type": "string",
+            "title": "Farmer"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "payhereRef": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payhereref"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "uid",
+          "farmer",
+          "plan",
+          "amount",
+          "status",
+          "payhereRef",
+          "at"
+        ],
+        "title": "AdminPayment"
       },
       "AdminScan": {
         "properties": {
@@ -879,6 +2065,63 @@
         ],
         "title": "Answer"
       },
+      "Apply": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phone",
+            "default": ""
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "District"
+          },
+          "areas": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Areas"
+          },
+          "qualification": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Qualification"
+          },
+          "visitFee": {
+            "type": "integer",
+            "maximum": 20000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Visitfee"
+          },
+          "certificate": {
+            "type": "string",
+            "maxLength": 2666670,
+            "title": "Certificate",
+            "description": "Photo of the qualification, JPEG, base64. Only the admin sees it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "district",
+          "areas",
+          "qualification",
+          "visitFee",
+          "certificate"
+        ],
+        "title": "Apply"
+      },
       "AskExpert": {
         "properties": {
           "photo": {
@@ -954,6 +2197,214 @@
           "source"
         ],
         "title": "AskExpert"
+      },
+      "AuditRow": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "admin": {
+            "type": "string",
+            "title": "Admin"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "area": {
+            "type": "string",
+            "title": "Area"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details"
+          },
+          "ip": {
+            "type": "string",
+            "title": "Ip"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "admin",
+          "action",
+          "area",
+          "details",
+          "ip"
+        ],
+        "title": "AuditRow"
+      },
+      "Booking": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "accepted",
+              "declined",
+              "cancelled",
+              "done"
+            ],
+            "title": "Status"
+          },
+          "officerUid": {
+            "type": "string",
+            "title": "Officeruid"
+          },
+          "officerName": {
+            "type": "string",
+            "title": "Officername"
+          },
+          "farmerName": {
+            "type": "string",
+            "title": "Farmername"
+          },
+          "farmerPhone": {
+            "type": "string",
+            "title": "Farmerphone"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "lastCrop": {
+            "type": "string",
+            "title": "Lastcrop"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "time": {
+            "type": "string",
+            "title": "Time"
+          },
+          "fieldName": {
+            "type": "string",
+            "title": "Fieldname"
+          },
+          "fieldAcres": {
+            "type": "number",
+            "title": "Fieldacres"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "visitFee": {
+            "type": "integer",
+            "title": "Visitfee"
+          },
+          "bookingFee": {
+            "type": "integer",
+            "title": "Bookingfee"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "officerUid",
+          "officerName",
+          "farmerName",
+          "farmerPhone",
+          "district",
+          "lastCrop",
+          "day",
+          "time",
+          "fieldName",
+          "fieldAcres",
+          "notes",
+          "visitFee",
+          "bookingFee",
+          "createdAt"
+        ],
+        "title": "Booking"
+      },
+      "Broadcast": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Weather",
+              "Disease",
+              "Service",
+              "General"
+            ],
+            "title": "Type"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "all",
+              "district",
+              "plan"
+            ],
+            "title": "Target"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Value",
+            "description": "The district or plan. Empty for all.",
+            "default": ""
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sentat"
+          },
+          "reached": {
+            "type": "integer",
+            "title": "Reached"
+          },
+          "opened": {
+            "type": "integer",
+            "title": "Opened"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "message",
+          "type",
+          "target",
+          "id",
+          "sentAt",
+          "reached",
+          "opened"
+        ],
+        "title": "Broadcast"
       },
       "Checkout": {
         "properties": {
@@ -1193,6 +2644,104 @@
         ],
         "title": "CropRequest"
       },
+      "CropRule": {
+        "properties": {
+          "crop": {
+            "type": "string",
+            "title": "Crop"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "moisture": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Moisture"
+          },
+          "ph": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Ph"
+          },
+          "avoidAfter": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avoidafter"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "fertilizerText": {
+            "type": "string",
+            "title": "Fertilizertext"
+          },
+          "treatmentText": {
+            "type": "string",
+            "title": "Treatmenttext"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "crop",
+          "family",
+          "moisture",
+          "ph",
+          "avoidAfter",
+          "note",
+          "fertilizerText",
+          "treatmentText",
+          "source"
+        ],
+        "title": "CropRule"
+      },
+      "Device": {
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "pattern": "^AGX-\\d{4}$",
+            "title": "Deviceid"
+          },
+          "fieldName": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Fieldname"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "deviceId",
+          "fieldName"
+        ],
+        "title": "Device"
+      },
       "Dose": {
         "properties": {
           "when": {
@@ -1421,6 +2970,108 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "NewBooking": {
+        "properties": {
+          "officerUid": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Officeruid"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "time": {
+            "type": "string",
+            "enum": [
+              "9:00 AM",
+              "11:00 AM",
+              "2:00 PM"
+            ],
+            "title": "Time"
+          },
+          "fieldName": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Fieldname"
+          },
+          "fieldAcres": {
+            "type": "number",
+            "maximum": 1000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Fieldacres"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "officerUid",
+          "day",
+          "time",
+          "fieldName",
+          "fieldAcres"
+        ],
+        "title": "NewBooking"
+      },
+      "NewBroadcast": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Weather",
+              "Disease",
+              "Service",
+              "General"
+            ],
+            "title": "Type"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "all",
+              "district",
+              "plan"
+            ],
+            "title": "Target"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Value",
+            "description": "The district or plan. Empty for all.",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "message",
+          "type",
+          "target"
+        ],
+        "title": "NewBroadcast"
+      },
       "NewPayment": {
         "properties": {
           "plan": {
@@ -1463,6 +3114,69 @@
         ],
         "title": "NewPayment"
       },
+      "NewReport": {
+        "properties": {
+          "N": {
+            "type": "number",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "N"
+          },
+          "P": {
+            "type": "number",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "P"
+          },
+          "K": {
+            "type": "number",
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "K"
+          },
+          "pH": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 3.0,
+            "title": "Ph"
+          },
+          "EC": {
+            "type": "number",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Ec"
+          },
+          "testDate": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Testdate"
+          },
+          "lab": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Lab",
+            "default": "Soil officer"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "N",
+          "P",
+          "K",
+          "pH",
+          "EC",
+          "testDate"
+        ],
+        "title": "NewReport"
+      },
       "Notice": {
         "properties": {
           "id": {
@@ -1478,7 +3192,9 @@
               "disease",
               "payment",
               "expert",
-              "report"
+              "report",
+              "booking",
+              "alert"
             ],
             "title": "Type"
           },
@@ -1510,6 +3226,190 @@
           "read"
         ],
         "title": "Notice"
+      },
+      "Officer": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "areas": {
+            "type": "string",
+            "title": "Areas"
+          },
+          "visitFee": {
+            "type": "integer",
+            "title": "Visitfee"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Reviews",
+            "default": 0
+          },
+          "photo": {
+            "type": "string",
+            "title": "Photo",
+            "default": ""
+          },
+          "taken": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Taken",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "name",
+          "district",
+          "areas",
+          "visitFee"
+        ],
+        "title": "Officer",
+        "description": "What farmers see. No phone number."
+      },
+      "OfficerEdit": {
+        "properties": {
+          "areas": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Areas"
+          },
+          "visitFee": {
+            "type": "integer",
+            "maximum": 20000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Visitfee"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "areas",
+          "visitFee"
+        ],
+        "title": "OfficerEdit"
+      },
+      "OwnOfficer": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "areas": {
+            "type": "string",
+            "title": "Areas"
+          },
+          "visitFee": {
+            "type": "integer",
+            "title": "Visitfee"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Reviews",
+            "default": 0
+          },
+          "photo": {
+            "type": "string",
+            "title": "Photo",
+            "default": ""
+          },
+          "taken": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Taken",
+            "default": []
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "qualification": {
+            "type": "string",
+            "title": "Qualification"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "visits": {
+            "type": "integer",
+            "title": "Visits",
+            "default": 0
+          },
+          "appliedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Appliedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "name",
+          "district",
+          "areas",
+          "visitFee",
+          "phone",
+          "qualification",
+          "status",
+          "appliedAt"
+        ],
+        "title": "OwnOfficer"
       },
       "Payment": {
         "properties": {
@@ -1664,6 +3564,49 @@
         ],
         "title": "PlanSeason"
       },
+      "Profile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phone",
+            "description": "Ignored with real sign-in. The number then comes from the token.",
+            "default": ""
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "District"
+          },
+          "landAcres": {
+            "type": "number",
+            "maximum": 1000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Landacres"
+          },
+          "lastCrop": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Lastcrop",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "district",
+          "landAcres"
+        ],
+        "title": "Profile"
+      },
       "PushToken": {
         "properties": {
           "token": {
@@ -1682,7 +3625,9 @@
                 "disease",
                 "payment",
                 "expert",
-                "report"
+                "report",
+                "booking",
+                "alert"
               ]
             },
             "type": "array",
@@ -1838,6 +3783,186 @@
         "type": "object",
         "title": "Readings",
         "description": "Live device values. Leave out a sensor that has no reading."
+      },
+      "Reject": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "Reject"
+      },
+      "Report": {
+        "properties": {
+          "N": {
+            "type": "number",
+            "title": "N"
+          },
+          "P": {
+            "type": "number",
+            "title": "P"
+          },
+          "K": {
+            "type": "number",
+            "title": "K"
+          },
+          "pH": {
+            "type": "number",
+            "title": "Ph"
+          },
+          "EC": {
+            "type": "number",
+            "title": "Ec"
+          },
+          "testDate": {
+            "type": "string",
+            "title": "Testdate"
+          },
+          "lab": {
+            "type": "string",
+            "title": "Lab"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "bookingId": {
+            "type": "string",
+            "title": "Bookingid"
+          },
+          "officerName": {
+            "type": "string",
+            "title": "Officername"
+          },
+          "farmerName": {
+            "type": "string",
+            "title": "Farmername"
+          },
+          "fieldName": {
+            "type": "string",
+            "title": "Fieldname"
+          },
+          "fieldAcres": {
+            "type": "number",
+            "title": "Fieldacres"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sentat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "N",
+          "P",
+          "K",
+          "pH",
+          "EC",
+          "testDate",
+          "lab",
+          "notes",
+          "id",
+          "bookingId",
+          "officerName",
+          "farmerName",
+          "fieldName",
+          "fieldAcres",
+          "sentAt"
+        ],
+        "title": "Report"
+      },
+      "RuleEdit": {
+        "properties": {
+          "crop": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Crop"
+          },
+          "family": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Family"
+          },
+          "moisture": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Moisture"
+          },
+          "ph": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Ph"
+          },
+          "avoidAfter": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Avoidafter"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Note",
+            "default": ""
+          },
+          "fertilizerText": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Fertilizertext",
+            "default": ""
+          },
+          "treatmentText": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Treatmenttext",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "crop",
+          "family",
+          "moisture",
+          "ph",
+          "avoidAfter"
+        ],
+        "title": "RuleEdit"
       },
       "Scan": {
         "properties": {

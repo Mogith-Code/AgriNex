@@ -19,6 +19,15 @@ BODIES = {
     "/v1/notifications/read": {"ids": ["<notification id>"]},
     "/v1/push-token": {"token": "<phone token from Firebase>", "alerts": ["watering", "soil", "offline", "disease"]},
     "/v1/push-token/remove": {"token": "<phone token from Firebase>", "alerts": []},
+    "/v1/profile": {"name": "Test Farmer", "phone": "0770000000", "district": "Nuwara Eliya", "landAcres": 1, "lastCrop": "Potato"},
+    "/v1/device": {"deviceId": "AGX-3001", "fieldName": "Field 1"},
+    "/v1/officer/apply": {"name": "Test Officer", "phone": "0710000000", "district": "Kandy", "areas": "Kandy, Matale", "qualification": "Diploma in Agriculture", "visitFee": 1500, "certificate": "<JPEG as base64>"},
+    "/v1/officer/profile": {"areas": "Kandy, Matale", "visitFee": 1500},
+    "/v1/bookings": {"officerUid": "officer-1", "day": "2027-01-05", "time": "9:00 AM", "fieldName": "Field 1", "fieldAcres": 1, "notes": "The gate is on the left."},
+    "/v1/officer/bookings/{id}/report": {"N": 18, "P": 24, "K": 110, "pH": 6.4, "EC": 0.8, "testDate": "5 Jan 2027", "notes": "Add compost before planting."},
+    "/v1/admin/officers/{uid}/reject": {"reason": "The certificate cannot be read."},
+    "/v1/admin/crop-rules": {"crop": "Potato", "family": "Solanaceae", "moisture": [40, 60], "ph": [5.5, 6.6], "avoidAfter": ["Tomato", "Chilli", "Brinjal"], "note": "Follow with a legume.", "fertilizerText": "", "treatmentText": ""},
+    "/v1/admin/broadcast": {"title": "Heavy rain expected", "message": "Check your drains today.", "type": "Weather", "target": "district", "value": "Nuwara Eliya"},
     "/v1/admin/scans/{id}/answer": {"disease": "Potato Early Blight", "advice": "Remove the leaves with spots."},
 }
 QUERY = {"/v1/weather": [{"key": "lat", "value": "6.95"}, {"key": "lng", "value": "80.79"}]}

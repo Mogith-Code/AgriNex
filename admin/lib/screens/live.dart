@@ -166,7 +166,7 @@ class LiveDevice extends StatelessWidget {
     if (d == null) return Shell(active: 'Devices', title: 'Device', subtitle: 'No device', children: [Panel(child: Text(admin.loaded ? 'No device is linked to a farmer yet.' : 'Loading…', style: T.small.ink2))]);
     final r = admin.readings?[d.id];
     Widget line(String k, String v) => Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Row(children: [Expanded(child: Text(k, style: T.small.ink2)), Text(v, style: T.small)]));
-    return Shell(active: 'Devices', title: '${d.id} · ${d.field}', subtitle: '${d.farmer} · ${d.district} · Last reading ${d.last}', children: [
+    return Shell(active: 'Devices', title: '${d.id} · ${d.field}', subtitle: '${d.farmer} · ${d.district} · Last reading ${d.last.toLowerCase()}', children: [
       Row(children: [StatusChip(d.status), hgap(12), Text('Firmware ${d.firmware}${r?.rssi == null ? '' : ' · Wi-Fi ${r!.rssi} dBm'}', style: T.small.ink2)]),
       gap(20),
       if (r == null)

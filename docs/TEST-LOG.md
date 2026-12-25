@@ -1,5 +1,43 @@
 # Test log
 
+## Phase 6 – Soil officer and admin panel (26 December 2026)
+
+| Check | Result |
+|---|---|
+| App tests | 362 passed (9 new, for bookings, visits, reports, officer sign-in and paused accounts) |
+| Admin tests | 68 passed (21 new, with a small test server) |
+| Backend tests | 121 passed. The 4 tests that Windows blocked before ran this time |
+| Watering rule and simulator tests | 23 passed |
+| Text compared with Figma | 2,579 of 2,670, the same as before |
+| Farmer books → officer accepts → officer sends report → farmer is notified → officer earnings | Works with the backend. The farmer's report and notifications were checked on the server |
+| Admin: dashboard, devices with live readings, approve an officer | Works in the browser with the backend |
+| Admin: pause a farmer, change a crop rule, send an alert | The server accepts the admin panel's requests. The buttons are covered by the admin tests |
+| A farmer opens admin data | Refused (403) |
+
+Found and fixed in the browser: live admin pages showed zeros until the next click, because they did not redraw. There is a test for it now.
+
+What is real: everything above, through the backend. What is not: the backend keeps it in memory, the sign-in code is `123456`, and the first people are samples from `seed/demo.json`.
+
+### Not tested yet
+
+- The admin sign-in with email and password, and admin roles. They need Firebase.
+- Push messages for bookings and alerts on a real phone.
+- Android and iPhone builds.
+
+### Good to know
+
+- All records are lost when the backend stops, until Firestore is connected (Phase 7).
+- The officer's report file (photo or PDF) waits for cloud storage. The values and notes are sent.
+- Alerts are sent at once. "Send tomorrow" needs a scheduler on the server.
+- The disease treatment text from Crop Rules is saved but not shown in the app yet.
+- The admin panel has no restart or update button for real devices, because the firmware cannot do that yet.
+
+### To decide with the team
+
+- The LKR 100 booking fee is shown but not collected. The design has no payment step for a visit.
+- There is no payout to officers. The Earnings screen shows the visit fees of finished visits.
+- Farmers cannot rate an officer yet. The design has no screen for it.
+
 ## Phase 5 – Accounts (25 December 2026)
 
 | Check | Result |
