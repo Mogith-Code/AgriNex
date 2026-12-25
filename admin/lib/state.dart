@@ -1,0 +1,148 @@
+import 'package:agrinex_ui/agrinex_ui.dart';
+import 'package:flutter/foundation.dart';
+
+/* SAMPLE DATA – not real people, payments or readings.
+   Used only while `AppConfig.dummyData` is true. Firestore replaces it later. */
+
+class Farmer {
+  Farmer(this.name, this.phone, this.district, this.plan, this.device, this.joined, this.account);
+  final String name, phone, district, plan, device, joined;
+  String account;
+}
+
+class FieldDevice {
+  const FieldDevice(this.id, this.farmer, this.field, this.district, this.status, this.last, this.moisture, this.runs, this.firmware);
+  final String id, farmer, field, district, status, last, moisture, runs, firmware;
+}
+
+class Application {
+  Application(this.name, this.district, this.qualification, this.date, this.phone, this.areas);
+  final String name, district, qualification, date, phone, areas;
+  String status = 'Pending approval', reason = '';
+}
+
+class ActiveOfficer {
+  const ActiveOfficer(this.name, this.areas, this.rating, this.visits, this.earnings);
+  final String name, areas, rating, visits, earnings;
+}
+
+class ReviewScan {
+  const ReviewScan(this.disease, this.confidence, this.district, this.date, this.order, this.image, this.farmer);
+  final String disease, confidence, district, date, image, farmer;
+  final int order;
+}
+
+class CropRule {
+  CropRule(this.crop, this.family, this.mMin, this.mMax, this.phMin, this.phMax, this.avoid, this.note, {this.longNote = '', this.fertilizer = '', this.treatment = ''});
+  String crop, family, avoid, note, longNote, fertilizer, treatment;
+  double mMin, mMax, phMin, phMax;
+}
+
+class Alert {
+  const Alert(this.sent, this.title, this.type, this.target, this.reached, this.opened, this.status);
+  final String sent, title, type, target, reached, opened, status;
+}
+
+class Audit {
+  const Audit(this.when, this.admin, this.action, this.area, this.details, this.ip);
+  final String when, admin, action, area, details, ip;
+}
+
+class AdminState extends ChangeNotifier {
+  AdminState() {
+    if (AppConfig.dummyData) _sample();
+  }
+  bool signedIn = false;
+  final farmers = <Farmer>[];
+  final devices = <FieldDevice>[];
+  final applications = <Application>[];
+  final activeOfficers = <ActiveOfficer>[];
+  final scans = <ReviewScan>[];
+  final rules = <CropRule>[];
+  final alerts = <Alert>[];
+  final audit = <Audit>[];
+  int scansWaiting = AppConfig.dummyData ? 7 : 0;
+
+  void update(VoidCallback change) {
+    change();
+    notifyListeners();
+  }
+
+  /// Every admin action is written to the audit log.
+  void log(String action, String area, String details) => audit.insert(0, Audit('Just now', 'Mathujan Vimalaraja', action, area, details, '–'));
+
+  void decide(Application a, {required bool approve, String reason = ''}) => update(() {
+        a.status = approve ? 'Active' : 'Rejected';
+        a.reason = reason;
+        if (approve) activeOfficers.insert(0, ActiveOfficer(a.name, a.areas, 'New', '0', 'LKR 0'));
+        log(approve ? 'Approved officer' : 'Rejected officer', 'Soil Officers', a.name);
+      });
+
+  void answer(ReviewScan s, String disease) => update(() {
+        scans.remove(s);
+        if (scansWaiting > 0) scansWaiting--;
+        log('Answered scan', 'Leaf Doctor', '$disease · ${s.farmer}');
+      });
+
+  void _sample() {
+    farmers.addAll([
+      Farmer('Mogith Chandrakumar', '+94 77 123 4567', 'Nuwara Eliya', 'Smart Farm', 'Online', '24 Jan 2026', 'Active'),
+      Farmer('Asvinitha Thevaraja', '+94 71 826 1043', 'Nuwara Eliya', 'Soil Report', 'No device', '18 Feb 2026', 'Active'),
+      Farmer('Rubashalini Rubarajan', '+94 76 445 8391', 'Nuwara Eliya', 'Smart Farm', 'Offline', '04 Mar 2026', 'Active'),
+      Farmer('Dilani Silva', '+94 72 309 5521', 'Kandy', 'Farmer Group', 'Online', '22 Apr 2026', 'Active'),
+      Farmer('Ruwan Jayasinghe', '+94 70 118 9042', 'Ampara', 'Free', 'No device', '10 May 2026', 'Suspended'),
+      Farmer('Malini Perera', '+94 77 340 0918', 'Matale', 'Smart Farm', 'Online', '28 Jun 2026', 'Active'),
+      Farmer('Nimal Bandara', '+94 71 992 4072', 'Polonnaruwa', 'Soil Report', 'No device', '13 Jul 2026', 'Active'),
+    ]);
+    devices.addAll(const [
+      FieldDevice('AGX-2041', 'Mogith Chandrakumar', 'Field 1', 'Nuwara Eliya', 'Online', '2 min ago', '42%', '1', 'v1.8.4'),
+      FieldDevice('AGX-1882', 'Rubashalini Rubarajan', 'North paddy', 'Nuwara Eliya', 'Offline', '3 hrs ago', '18%', '0', 'v1.8.2'),
+      FieldDevice('AGX-2209', 'Dilani Silva', 'Home garden', 'Kandy', 'Online', '1 min ago', '56%', '1', 'v1.8.4'),
+      FieldDevice('AGX-1756', 'Nimal Bandara', 'Paddy 2', 'Polonnaruwa', 'Online', '4 min ago', '61%', '0', 'v1.8.3'),
+      FieldDevice('AGX-1944', 'Malini Perera', 'Pepper field', 'Matale', 'Offline', '1 day ago', '—', '0', 'v1.7.9'),
+      FieldDevice('AGX-2290', 'Ravi Fernando', 'Field A', 'Kurunegala', 'Online', '2 min ago', '47%', '3', 'v1.8.4'),
+    ]);
+    applications.addAll([
+      Application('Ruwan Bandara', 'Matale', 'Diploma in Soil Science', '22 Oct 2026', '+94 76 518 2290', 'Matale, Dambulla'),
+      Application('Chamari Jayawardena', 'Badulla', 'BSc Agriculture', '21 Oct 2026', '+94 71 220 7743', 'Badulla, Bandarawela'),
+      Application('Tharindu Wickramasinghe', 'Kegalle', 'NVQ Level 5 · Agriculture', '20 Oct 2026', '+94 77 610 3358', 'Kegalle'),
+      Application('Ishara Gunasekara', 'Ratnapura', 'Diploma in Agriculture', '19 Oct 2026', '+94 70 482 9015', 'Ratnapura, Balangoda'),
+    ]);
+    activeOfficers.addAll(const [
+      ActiveOfficer('Renujaan Ravichandran', 'Nuwara Eliya, Kandapola', '4.8 (86)', '124', 'LKR 18,000'),
+      ActiveOfficer('Kasun Perera', 'Kandapola', '4.6 (54)', '78', 'LKR 13,500'),
+      ActiveOfficer('Malini Fernando', 'Nanu Oya', '4.9 (112)', '151', 'LKR 21,000'),
+    ]);
+    scans.addAll(const [
+      ReviewScan('Potato Early Blight', '54%', 'Nuwara Eliya', '20 Oct', 20, Img.early, 'Mogith Chandrakumar'),
+      ReviewScan('Leaf Spot', '48%', 'Kurunegala', '22 Oct', 22, Img.spot, 'Ravi Fernando'),
+      ReviewScan('Powdery Mildew', '61%', 'Kandy', '21 Oct', 21, Img.mildew, 'Dilani Silva'),
+      ReviewScan('Potato Late Blight', '52%', 'Badulla', '21 Oct', 21, Img.late, 'Kavindu Senanayake'),
+      ReviewScan('Healthy / unknown', '44%', 'Matale', '20 Oct', 20, Img.healthy, 'Malini Perera'),
+      ReviewScan('Bacterial Wilt', '58%', 'Ampara', '19 Oct', 19, Img.wilt, 'Ruwan Jayasinghe'),
+    ]);
+    const t = 'Remove infected leaves. Avoid overhead watering. Follow local agriculture officer advice for fungicide use.';
+    const f = "Use compost before planting. Apply the recommended NPK amount based on the farmer's soil report.";
+    rules.addAll([
+      CropRule('Potato', 'Solanaceae', 40, 60, 5.2, 6.5, 'Tomato, Chilli, Brinjal', 'Follow with a legume', longNote: 'Wait two seasons before planting another Solanaceae crop. Follow with a legume.', fertilizer: f, treatment: t),
+      CropRule('Green gram', 'Fabaceae', 35, 55, 6.0, 7.5, 'Beans, Cowpea', 'Adds nitrogen to soil', fertilizer: f, treatment: t),
+      CropRule('Maize', 'Poaceae', 45, 65, 5.8, 7.0, 'Sweet corn', 'Use after a legume', fertilizer: f, treatment: t),
+      CropRule('Cabbage', 'Brassicaceae', 55, 70, 6.0, 7.5, 'Broccoli, Radish', 'Avoid same family for 2 seasons', fertilizer: f, treatment: t),
+      CropRule('Carrot', 'Apiaceae', 45, 65, 6.0, 6.8, 'Celery, Parsley', 'Follow a leafy crop', fertilizer: f, treatment: t),
+    ]);
+    alerts.addAll(const [
+      Alert('21 Oct · 4:20 PM', 'High humidity warning', 'Disease', 'Nuwara Eliya', '164', '78%', 'Sent'),
+      Alert('20 Oct · 8:00 AM', 'App maintenance complete', 'General', 'All farmers', '1,242', '64%', 'Sent'),
+      Alert('14 Oct · 6:15 AM', 'Heavy rain in Western Province', 'Weather', '3 districts', '388', '82%', 'Sent'),
+    ]);
+    audit.addAll(const [
+      Audit('22 Oct · 10:42 AM', 'Mathujan Vimalaraja', 'Approved officer', 'Soil Officers', 'Ruwan Bandara', '112.134.22.18'),
+      Audit('22 Oct · 10:15 AM', 'Hasini Wijesinghe', 'Updated crop rule', 'Crop Rules', 'Potato moisture target', '112.134.28.04'),
+      Audit('22 Oct · 9:48 AM', 'Nuwan K.', 'Reset device', 'Devices', 'AGX-2041', '175.157.18.92'),
+      Audit('21 Oct · 4:20 PM', 'Mathujan Vimalaraja', 'Sent broadcast', 'Alerts', 'High humidity warning', '112.134.22.18'),
+      Audit('21 Oct · 2:11 PM', 'Nuwan K.', 'Suspended farmer', 'Farmers', 'Account FR-8821', '175.157.18.92'),
+    ]);
+  }
+}
+
+AdminState admin = AdminState();
