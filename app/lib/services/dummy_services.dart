@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'dummy_data.dart';
 import 'models.dart';
@@ -120,6 +121,15 @@ class DummyDevice extends DeviceService {
   }
 
   @override
+  bool get lessWater => _rules.less;
+  @override
+  Future<CommandResult> setLessWater(bool on) async {
+    _rules.less = on;
+    _apply();
+    return CommandResult.done;
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
@@ -148,11 +158,25 @@ class DummyCrops implements CropService {
 }
 
 /// DUMMY Leaf Doctor: a fixed answer for each sample leaf photo.
+/// Nothing leaves the phone. The answer screen (F54) uses the sample scan.
+class DummyExpert implements ExpertService {
+  @override
+  Future<String?> ask(LeafResult? result, Uint8List photo, {required String field, required String farmer, required String district}) async => null;
+  @override
+  Future<void> followUp(String id, String question) async {}
+  @override
+  Future<List<ExpertCase>> cases() async => const [];
+  @override
+  Future<Uint8List> photo(String id) async => Uint8List(0);
+}
+
 class DummyLeafDoctor implements LeafDoctorClassifier {
   @override
-  Future<LeafResult> classify(String imagePath) async {
+  Future<LeafResult> classify(String image, {Uint8List? bytes}) async {
     await Future<void>.delayed(const Duration(milliseconds: 1600));
-    return switch (imagePath) {
+    // Never name a disease for a real photo without a trained model.
+    if (bytes != null) return LeafResult.notChecked;
+    return switch (image) {
       Img.healthy => const LeafResult('Healthy leaf', 96, source: 'demo'),
       Img.early => const LeafResult('Potato Early Blight', 54, second: 'Potato Late Blight', secondConfidence: 39, fungal: true, source: 'demo'),
       _ => const LeafResult('Potato Late Blight', 91, fungal: true, source: 'demo'),

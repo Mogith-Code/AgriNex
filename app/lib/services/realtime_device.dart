@@ -12,7 +12,8 @@ class RealtimeDevice extends DeviceService {
         _http = client ?? http.Client(),
         _now = clock ?? DateTime.now;
 
-  final String id, _base;
+  String id;
+  final String _base;
   final http.Client _http;
   final DateTime Function() _now;
 
@@ -39,6 +40,20 @@ class RealtimeDevice extends DeviceService {
   String? _wantMode;
   (int, int)? _wantTarget;
   int _wantMinutes = 10, _sendNo = 0;
+
+  @override
+  void use(String deviceId) {
+    if (deviceId == id) return;
+    id = deviceId;
+    _live = _none;
+    _loading = true;
+    _ts = _handled = _leftSec = 0;
+    _seenAt = null;
+    _rssi = null;
+    _firmware = '–';
+    _less = false;
+    refresh();
+  }
 
   @override
   Reading get reading => _wantMode == null && _wantTarget == null ? _live : _live.copyWith(mode: _wantMode, target: _wantTarget);
@@ -145,23 +160,26 @@ class RealtimeDevice extends DeviceService {
     _rssi = v['rssi'] is num ? _i(v['rssi']) : null;
     _firmware = v['firmware'] is String ? 'v${v['firmware']}' : '–';
     _handled = _i(v['cmd']);
+    _less = _i(v['lessUntil']) > 0;
   }
 
   /// Writes the whole command each time. A command that is still waiting is
   /// sent again with the new one, so the last write never loses it.
-  Future<CommandResult> _send({String? mode, int minutes = 10, (int, int)? target}) async {
+  Future<CommandResult> _send({String? mode, int minutes = 10, (int, int)? target, bool? less}) async {
     final no = ++_sendNo;
     if (mode != null) {
       _wantMode = mode;
       _wantMinutes = minutes;
     }
     if (target != null) _wantTarget = target;
+    if (less != null) _wantLess = less;
     notifyListeners();
     try {
       final body = jsonEncode({
         'mode': ?_wantMode,
         if (_wantMode == 'manual_on') 'waterMinutes': _wantMinutes,
         if (_wantTarget case (final a, final b)) 'target': [a, b],
+        if (_wantLess != null) 'lessHours': _wantLess! ? 48 : 0,
         'ts': {'.sv': 'timestamp'},
       });
       final r = await _http.put(await _uri('commands'), body: body).timeout(_timeout);
@@ -181,6 +199,7 @@ class RealtimeDevice extends DeviceService {
       if (no == _sendNo) {
         _wantMode = null;
         _wantTarget = null;
+        _wantLess = null;
         if (!_disposed) notifyListeners();
       }
     }
@@ -198,6 +217,13 @@ class RealtimeDevice extends DeviceService {
   Future<CommandResult> setAuto(bool on) => _send(mode: on ? 'auto' : 'manual_off');
   @override
   Future<CommandResult> setTarget(int min, int max) => _send(target: (min, max));
+
+  bool _less = false;
+  bool? _wantLess;
+  @override
+  bool get lessWater => _wantLess ?? _less;
+  @override
+  Future<CommandResult> setLessWater(bool on) => _send(less: on);
 
   @override
   Future<List<HourSummary>> history(int days) async {

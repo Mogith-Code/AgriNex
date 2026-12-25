@@ -1,7 +1,10 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 import 'dummy_services.dart';
 import 'http_crops.dart';
+import 'http_expert.dart';
+import 'leaf_model.dart';
 import 'models.dart';
 import 'realtime_device.dart';
 
@@ -23,6 +26,9 @@ abstract class PaymentService {
 abstract class DeviceService extends ChangeNotifier {
   /// True for the dummy device. Screens then also show the sample charts.
   bool get isDummy => false;
+
+  /// Listen to another device, after its QR code was scanned.
+  void use(String deviceId) {}
   Reading get reading;
   bool get online;
 
@@ -45,6 +51,10 @@ abstract class DeviceService extends ChangeNotifier {
   Future<CommandResult> stop();
   Future<CommandResult> setAuto(bool on);
   Future<CommandResult> setTarget(int min, int max);
+
+  /// Lowers the moisture target for 2 days (high fungal risk). The device ends it by itself.
+  Future<CommandResult> setLessWater(bool on);
+  bool get lessWater;
 
   /// Ask for the newest message now.
   Future<void> refresh() async {}
@@ -70,17 +80,34 @@ abstract class CropService {
 }
 
 abstract class LeafDoctorClassifier {
-  Future<LeafResult> classify(String imagePath);
+  /// [bytes] is the farmer's own photo; without it [image] is a sample photo of the app.
+  Future<LeafResult> classify(String image, {Uint8List? bytes});
 }
 
+abstract class ExpertService {
+  /// Returns the case number, or null when nothing was really sent (dummy).
+  Future<String?> ask(LeafResult? result, Uint8List photo, {required String field, required String farmer, required String district});
+  Future<void> followUp(String id, String question);
+
+  /// Everything this farmer has sent.
+  Future<List<ExpertCase>> cases();
+  Future<Uint8List> photo(String id);
+}
+
+/// The phone's photo gallery. Null when the farmer closes it.
+typedef Gallery = Future<XFile?> Function();
+
 class Services {
-  Services({AuthService? auth, PaymentService? payments, DeviceService? device, DeviceSetup? setup, CropService? crops, LeafDoctorClassifier? leaf})
+  Services({AuthService? auth, PaymentService? payments, DeviceService? device, DeviceSetup? setup, CropService? crops, LeafDoctorClassifier? leaf, ExpertService? expert, Gallery? gallery})
       : auth = auth ?? (AppConfig.dummyAuth ? DummyAuth() : _NotConnected()),
         payments = payments ?? (AppConfig.dummyPayments ? DummyPayments() : _NotConnected()),
         device = device ?? (AppConfig.dummyDevice ? DummyDevice() : AppConfig.rtdbUrl.isEmpty ? _OfflineDevice() : RealtimeDevice(url: AppConfig.rtdbUrl, id: AppConfig.deviceId)),
         setup = setup ?? (AppConfig.dummyDevice ? DummySetup() : HttpDeviceSetup(AppConfig.deviceSetupUrl)),
         crops = crops ?? (AppConfig.dummyCrops ? DummyCrops() : HttpCrops(url: AppConfig.apiBaseUrl)),
-        leaf = leaf ?? (AppConfig.dummyModels ? DummyLeafDoctor() : _NotConnected());
+        leaf = leaf ?? (AppConfig.dummyLeaf ? DummyLeafDoctor() : LiteRtLeafDoctor()),
+        // The sign-in token replaces the development user together with the real sign-in.
+        expert = expert ?? (AppConfig.dummyExpert ? DummyExpert() : HttpExpert(url: AppConfig.apiBaseUrl, headers: {if (AppConfig.dummyAuth) 'X-Dev-User': 'farmer-1'})),
+        gallery = gallery ?? (() => ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false));
 
   final AuthService auth;
   final PaymentService payments;
@@ -88,19 +115,19 @@ class Services {
   final DeviceSetup setup;
   final CropService crops;
   final LeafDoctorClassifier leaf;
+  final ExpertService expert;
+  final Gallery gallery;
 }
 
 /// Used when a switch is `false` but the real service is not built yet.
 /// It fails with a clear message; it never shows dummy data as real.
-class _NotConnected implements AuthService, PaymentService, LeafDoctorClassifier {
+class _NotConnected implements AuthService, PaymentService {
   @override
   Future<void> sendCode(String phone) async => throw const NotConnectedException('Firebase sign-in');
   @override
   Future<Role?> verify(String phone, String code) async => throw const NotConnectedException('Firebase sign-in');
   @override
   Future<PaymentResult> pay({required String item, required int amount, required String method}) async => throw const NotConnectedException('PayHere');
-  @override
-  Future<LeafResult> classify(String imagePath) async => throw const NotConnectedException('The Leaf Doctor model');
 }
 
 class _OfflineDevice extends DeviceService {
@@ -122,4 +149,8 @@ class _OfflineDevice extends DeviceService {
   Future<CommandResult> setAuto(bool on) async => CommandResult.noAnswer;
   @override
   Future<CommandResult> setTarget(int min, int max) async => CommandResult.noAnswer;
+  @override
+  Future<CommandResult> setLessWater(bool on) async => CommandResult.noAnswer;
+  @override
+  bool get lessWater => false;
 }

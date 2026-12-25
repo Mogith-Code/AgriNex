@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 enum Role { farmer, officer }
 
 /// Text for a sensor value. A missing value (NaN) is shown as a dash, never as a number.
@@ -96,9 +97,13 @@ class CropDetail {
 
 class LeafResult {
   const LeafResult(this.name, this.confidence, {this.second = '', this.secondConfidence = 0, this.fungal = false, required this.source});
+
+  /// A real photo while there is no trained model: nothing is guessed.
+  static const notChecked = LeafResult('', 0, source: 'demo');
   final String name, second, source;
   final int confidence, secondConfidence;
   final bool fungal;
+  bool get checked => name.isNotEmpty;
   bool get healthy => name == 'Healthy leaf';
 
   /// Below 60 % the app says "We're not sure" and offers an expert.
@@ -106,9 +111,29 @@ class LeafResult {
   String get screen => !sure ? 'F52' : healthy ? 'F51' : 'F50';
 }
 
+class ExpertAnswer {
+  const ExpertAnswer(this.disease, this.advice, this.at);
+  final String disease, advice;
+  final DateTime at;
+}
+
+/// A photo that was sent to the expert team.
+class ExpertCase {
+  const ExpertCase({required this.id, required this.sentAt, required this.result, this.answer});
+  final String id;
+  final DateTime sentAt;
+  final LeafResult result;
+  final ExpertAnswer? answer;
+}
+
 class Scan {
-  const Scan(this.name, this.when, this.status, this.image, this.screen);
+  const Scan(this.name, this.when, this.status, this.image, this.screen, {this.bytes, this.result, this.expert});
   final String name, when, status, image, screen;
+
+  /// The farmer's own photo. Sample scans have only [image].
+  final Uint8List? bytes;
+  final LeafResult? result;
+  final ExpertCase? expert;
 }
 
 class PaymentResult {

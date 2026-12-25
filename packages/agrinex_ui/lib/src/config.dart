@@ -27,6 +27,15 @@ class AppConfig {
   /// Leaf Doctor model, and crop advice unless DUMMY_CROPS says otherwise.
   static const bool dummyModels = bool.fromEnvironment('DUMMY_MODELS', defaultValue: useDummy);
 
+  /// Leaf Doctor. `false` uses the trained model in app/assets/models.
+  static const bool dummyLeaf = bool.fromEnvironment('DUMMY_LEAF', defaultValue: dummyModels);
+
+  /// `true` = sample leaf photos, `false` = the phone's camera, gallery and QR scanner.
+  static const bool dummyCamera = bool.fromEnvironment('DUMMY_CAMERA', defaultValue: useDummy);
+
+  /// "Ask an expert" through the backend at [apiBaseUrl].
+  static const bool dummyExpert = bool.fromEnvironment('DUMMY_EXPERT', defaultValue: useDummy);
+
   /// Crop advice from the backend at [apiBaseUrl].
   static const bool dummyCrops = bool.fromEnvironment('DUMMY_CROPS', defaultValue: dummyModels);
 

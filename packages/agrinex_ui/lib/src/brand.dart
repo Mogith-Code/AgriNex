@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'tokens.dart';
 
@@ -22,8 +23,11 @@ class Img {
 }
 
 class Photo extends StatelessWidget {
-  const Photo(this.asset, {super.key, this.width, this.height, this.fit = BoxFit.cover, this.radius = 0, this.alignment = Alignment.center, this.label});
+  const Photo(this.asset, {super.key, this.width, this.height, this.fit = BoxFit.cover, this.radius = 0, this.alignment = Alignment.center, this.label, this.bytes});
   final String asset;
+
+  /// A photo taken by the farmer. Shown in place of [asset].
+  final Uint8List? bytes;
   final double? width, height;
   final BoxFit fit;
   final double radius;
@@ -32,7 +36,9 @@ class Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: Image.asset(asset, package: 'agrinex_ui', width: width, height: height, fit: fit, alignment: alignment, semanticLabel: label, excludeFromSemantics: label == null),
+        child: bytes != null
+            ? Image.memory(bytes!, width: width, height: height, fit: fit, alignment: alignment, gaplessPlayback: true, semanticLabel: label, excludeFromSemantics: label == null)
+            : Image.asset(asset, package: 'agrinex_ui', width: width, height: height, fit: fit, alignment: alignment, semanticLabel: label, excludeFromSemantics: label == null),
       );
 }
 
