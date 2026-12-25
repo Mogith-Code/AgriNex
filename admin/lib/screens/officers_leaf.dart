@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../kit.dart';
+import 'live.dart';
 
 /// A08: officer applications. A09: low-confidence Leaf Doctor scans.
 class Officers extends StatefulWidget {
@@ -16,12 +17,12 @@ class _OfficersState extends State<Officers> {
   final _reason = TextEditingController();
   late Application? _picked = admin.applications.where((a) => a.status == _tabs[0]).firstOrNull;
 
-  int _count(int i) => admin.applications.where((a) => a.status == _tabs[i]).length + (AppConfig.dummyData ? const [0, 42, 7][i] : 0);
+  int _count(int i) => admin.applications.where((a) => a.status == _tabs[i]).length + (AppConfig.dummyData && !admin.live ? const [0, 42, 7][i] : 0);
 
-  void _decide(bool approve) {
+  Future<void> _decide(bool approve) async {
     final a = _picked!;
     if (!approve && _reason.text.trim().isEmpty) return toast(context, 'Please add a reason before you reject');
-    admin.decide(a, approve: approve, reason: _reason.text.trim());
+    if (!await attempt(context, () => admin.decide(a, approve: approve, reason: _reason.text.trim())) || !mounted) return;
     toast(context, approve ? '${a.name} is approved' : '${a.name} is rejected');
     setState(() {
       _picked = null;
@@ -55,10 +56,10 @@ class _OfficersState extends State<Officers> {
               flex: const [20, 13, 22, 13, 15, 6],
               pad: 20,
               highlight: 0,
-              empty: _tab == 0 ? 'No applications are waiting.' : 'Officers you decide on in this session show here.',
+              empty: _tab == 0 ? 'No applications are waiting.' : admin.live ? 'No officers here yet.' : 'Officers you decide on in this session show here.',
               onRow: (i) => open(list[i]),
               [
-                for (final a in list) [cell(a.name, bold: true), cell(a.district), cell(a.qualification), cell(a.date, grey: true), cell('View documents', color: C.teal), RowMenu(const ['Review'], (_) => open(a))],
+                for (final a in list) [admin.live ? personCell(a.name, a.sample) : cell(a.name, bold: true), cell(a.district), cell(a.qualification), cell(a.date, grey: true), cell('View documents', color: C.teal), RowMenu(const ['Review'], (_) => open(a))],
               ],
             ),
           ]),
@@ -94,14 +95,14 @@ class _OfficersState extends State<Officers> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
           child: Column(children: [
-            for (final (k, v) in [('Phone', a.phone), ('Qualification', a.qualification), ('Areas served', a.areas), ('Visit fee', 'LKR 1,500')])
+            for (final (k, v) in [('Phone', a.phone), ('Qualification', a.qualification), ('Areas served', a.areas), ('Visit fee', lkr(a.fee))])
               Container(padding: const EdgeInsets.symmetric(vertical: 10), decoration: BoxDecoration(border: k == 'Visit fee' ? null : const Border(bottom: BorderSide(color: C.line))), child: Row(children: [Expanded(child: Text(k, style: T.small.ink2)), Text(v, style: T.small.w(FontWeight.w700))])),
           ]),
         ),
         gap(20),
         Text('Qualification certificate', style: T.small),
         gap(8),
-        Container(
+        if (admin.live) CertificatePhoto(a, key: ValueKey(a.uid)) else Container(
           height: 224,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(color: const Color(0xFFF2F0E7), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../kit.dart';
+import 'live.dart';
 
 /// A10–A13: plans and payments, crop rules, broadcasts and settings.
 class PlansPayments extends StatefulWidget {
@@ -10,7 +11,12 @@ class PlansPayments extends StatefulWidget {
 
 class _PlansPaymentsState extends State<PlansPayments> {
   String _status = 'All status';
-  static const _rows = [('22 Oct', 'Asvinitha Thevaraja', 'Soil Report', 'LKR 150', 'PH-839201901', 'Paid'), ('21 Oct', 'Ruwan J.', 'Smart Farm', 'LKR 1,500', 'PH-839198822', 'Failed'), ('20 Oct', 'Nimal Bandara', 'Farmer Group', 'LKR 1,000', 'PH-839180044', 'Refunded'), ('19 Oct', 'Mogith Chandrakumar', 'Smart Farm', 'LKR 1,500', 'PH-839201847', 'Paid')];
+  String _users(String plan, String sample) {
+    if (!admin.live) return sample;
+    final n = admin.farmers.where((f) => f.plan == plan).length;
+    return '$n ${n == 1 ? 'farmer' : 'farmers'} · ${admin.farmers.isEmpty ? 0 : (n * 100 / admin.farmers.length).round()}%';
+  }
+
   @override
   Widget build(BuildContext context) => Shell(
         active: 'Plans & Payments',
@@ -23,7 +29,7 @@ class _PlansPaymentsState extends State<PlansPayments> {
               Panel(
                 strong: n == 'Smart Farm',
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(n, style: T.h3), Text(u, style: T.caption.ink2)])), if (n == 'Smart Farm') const Tag('Top revenue', bg: C.lime, fg: C.forest)]),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(n, style: T.h3), Text(_users(n, u), style: T.caption.ink2)])), if (n == 'Smart Farm' && !admin.live) const Tag('Top revenue', bg: C.lime, fg: C.forest)]),
                   gap(16),
                   Text.rich(TextSpan(text: 'LKR $p', style: T.h1, children: [TextSpan(text: ' / month', style: T.caption.ink2)])),
                   gap(12),
@@ -35,7 +41,7 @@ class _PlansPaymentsState extends State<PlansPayments> {
               ),
           ]),
           gap(20),
-          Cols(flex: const [13, 10], [
+          if (admin.live) const LiveRevenue() else Cols(flex: const [13, 10], [
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const PanelTitle('Monthly revenue', 'By subscription plan · LKR', right: Drop('Last 6 months', ['Last 6 months'], height: 36)),
@@ -65,9 +71,9 @@ class _PlansPaymentsState extends State<PlansPayments> {
             pad: 0,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: PanelTitle('Transactions', 'PayHere payments and refunds', right: Drop(_status, const ['All status', 'Paid', 'Failed', 'Refunded'], height: 40, onChanged: (v) => setState(() => _status = v)))),
-              Grid(const ['Date', 'Farmer', 'Plan', 'Amount', 'PayHere reference', 'Status'], pad: 20, flex: const [9, 20, 14, 12, 18, 12], [
-                for (final (d, f, p, a, r, s) in _rows)
-                  if (_status == 'All status' || s == _status) [cell(d), cell(f, bold: true), cell(p), cell(a, bold: true), cell(r, grey: true), StatusChip(s)],
+              Grid(const ['Date', 'Farmer', 'Plan', 'Amount', 'PayHere reference', 'Status'], pad: 20, empty: 'No payments yet.', flex: const [9, 20, 14, 12, 18, 12], [
+                for (final p in admin.payments)
+                  if (_status == 'All status' || p.status == _status) [cell(dateText(p.at).substring(0, dateText(p.at).length - 5)), cell(p.farmer, bold: true), cell(p.plan), cell(lkr(p.amount), bold: true), cell(p.ref, grey: true), StatusChip(p.status)],
               ]),
             ]),
           ),
@@ -113,7 +119,7 @@ class _CropRulesState extends State<CropRules> {
     v.forEach((k, x) => _c[k]!.text = x);
   }
 
-  void _save() {
+  Future<void> _save() async {
     final r = _rule!;
     double? num(String k) => double.tryParse(_c[k]!.text.replaceAll('%', '').trim());
     final a = num('mMin'), b = num('mMax'), p = num('phMin'), q = num('phMax');
@@ -122,25 +128,14 @@ class _CropRulesState extends State<CropRules> {
     final name = _c['crop']!.text.trim();
     if (name.isEmpty || _c['family']!.text.trim().isEmpty) return toast(context, 'Please enter the crop name and family');
     if (admin.rules.any((x) => x != r && x.crop.toLowerCase() == name.toLowerCase())) return toast(context, '$name already has a rule');
-    admin.update(() {
-      r
-        ..crop = name
-        ..family = _c['family']!.text.trim()
-        ..mMin = a
-        ..mMax = b
-        ..phMin = p
-        ..phMax = q
-        ..avoid = _c['avoid']!.text.trim()
-        ..longNote = _c['note']!.text.trim()
-        ..fertilizer = _c['fert']!.text.trim()
-        ..treatment = _c['treat']!.text.trim();
-      if (_isNew) {
-        r.note = r.longNote;
-        admin.rules.add(r);
-      }
-      admin.log(_isNew ? 'Added crop rule' : 'Updated crop rule', 'Crop Rules', name);
+    final note = _c['note']!.text.trim();
+    final next = CropRule(name, _c['family']!.text.trim(), a, b, p, q, _c['avoid']!.text.trim(), _isNew || admin.live ? note : r.note, longNote: note, fertilizer: _c['fert']!.text.trim(), treatment: _c['treat']!.text.trim());
+    // The table changes only after the server has it.
+    if (!await attempt(context, () => admin.saveRule(admin.live ? next : r.like(next), isNew: _isNew)) || !mounted) return;
+    setState(() {
+      _isNew = false;
+      _rule = admin.rules.where((x) => x.crop.toLowerCase() == name.toLowerCase()).firstOrNull ?? r;
     });
-    setState(() => _isNew = false);
     toast(context, '$name saved');
   }
 
@@ -217,21 +212,30 @@ class Broadcasts extends StatefulWidget {
 }
 
 class _BroadcastsState extends State<Broadcasts> {
-  final _title = TextEditingController(text: 'Heavy rain expected');
-  final _message = TextEditingController(text: 'Heavy rain is expected tomorrow. Check field drains. Smart watering will pause when rain is detected.');
+  final _title = TextEditingController(text: admin.live ? '' : 'Heavy rain expected');
+  final _message = TextEditingController(text: admin.live ? '' : 'Heavy rain is expected tomorrow. Check field drains. Smart watering will pause when rain is detected.');
   String _type = 'Weather', _when = 'Send now', _district = 'Nuwara Eliya', _plan = 'Smart Farm';
   int _target = 0;
   static const _districts = {'Nuwara Eliya': 164, 'Kandy': 204, 'Colombo': 238, 'Kurunegala': 186, 'Anuradhapura': 142, 'Ampara': 121, 'Galle': 107, 'Jaffna': 86};
   static const _plans = {'Free': 486, 'Soil Report': 562, 'Smart Farm': 112, 'Farmer Group': 88};
 
-  int get _reach => switch (_target) { 0 => 1248, 1 => _districts[_district]!, _ => _plans[_plan]! };
-  String get _reachText => _reach > 999 ? '1,248' : '$_reach';
+  static int _count(bool Function(Farmer f) test) => admin.farmers.where((f) => f.account == 'Active' && test(f)).length;
+  int get _reach => admin.live
+      ? _count((f) => switch (_target) { 0 => true, 1 => f.district == _district, _ => f.plan == _plan })
+      : switch (_target) { 0 => 1248, 1 => _districts[_district]!, _ => _plans[_plan]! };
+  String get _reachText => thousands(_reach);
   String get _targetText => switch (_target) { 0 => 'All farmers', 1 => _district, _ => _plan };
 
   Future<void> _send() async {
     if (_title.text.trim().isEmpty || _message.text.trim().isEmpty) return toast(context, 'Please add a title and a message');
-    if (!await ask(context, 'Send this alert?', '"${_title.text}" goes to $_targetText ($_reachText farmers).', 'Send')) return;
+    if (!await ask(context, 'Send this alert?', '"${_title.text}" goes to $_targetText ($_reachText ${_reach == 1 ? 'farmer' : 'farmers'}).', 'Send')) return;
     if (!mounted) return;
+    if (admin.live) {
+      var n = 0;
+      final ok = await attempt(context, () async => n = await admin.broadcast(title: _title.text.trim(), message: _message.text.trim(), type: _type, target: const ['all', 'district', 'plan'][_target], value: _target == 0 ? '' : _targetText));
+      if (ok && mounted) toast(context, 'Sent to $n ${n == 1 ? 'farmer' : 'farmers'}');
+      return;
+    }
     admin.update(() {
       admin.alerts.insert(0, Alert('Just now', _title.text, _type, _targetText, '0', '–', _when == 'Send now' ? 'Demo only' : 'Scheduled'));
       admin.log('Sent broadcast', 'Alerts', _title.text);
@@ -264,8 +268,8 @@ class _BroadcastsState extends State<Broadcasts> {
                 if (_target == 2) ...[gap(16), _drop('Plan', _plan, _plans.keys.toList(), (v) => _plan = v)],
                 gap(20),
                 Cols(space: 16, stretch: false, [
-                  _drop('Schedule', _when, const ['Send now', 'Tomorrow 6:00 AM'], (v) => _when = v),
-                  Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('Farmers reached', style: T.small.semi), gap(8), Container(height: 48, padding: const EdgeInsets.symmetric(horizontal: 12), alignment: Alignment.centerLeft, decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12)), child: Text('$_reachText farmers', style: T.small.semi))]),
+                  _drop('Schedule', _when, ['Send now', if (!admin.live) 'Tomorrow 6:00 AM'], (v) => _when = v),
+                  Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('Farmers reached', style: T.small.semi), gap(8), Container(height: 48, padding: const EdgeInsets.symmetric(horizontal: 12), alignment: Alignment.centerLeft, decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12)), child: Text('$_reachText ${_reach == 1 ? 'farmer' : 'farmers'}', style: T.small.semi))]),
                 ]),
                 gap(24),
                 Row(mainAxisAlignment: MainAxisAlignment.end, children: [AButton('Save draft', strong: true, outline: true, onTap: () => toast(context, 'Draft kept until you leave this page')), hgap(12), AButton('Send alert now', strong: true, icon: Ic.bell, onTap: _send)]),
@@ -280,7 +284,7 @@ class _BroadcastsState extends State<Broadcasts> {
           pad: 0,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.all(16), child: Text('Sent history', style: T.h3)),
-            Grid(const ['Sent', 'Title', 'Type', 'Target', 'Reached', 'Opened', 'Status'], pad: 20, flex: const [15, 24, 10, 13, 10, 10, 13], [
+            Grid(const ['Sent', 'Title', 'Type', 'Target', 'Reached', 'Opened', 'Status'], pad: 20, empty: 'No alerts sent yet.', flex: const [15, 24, 10, 13, 10, 10, 13], [
               for (final a in admin.alerts) [cell(a.sent, grey: true), cell(a.title, bold: true), cell(a.type), cell(a.target), cell(a.reached), cell(a.opened), StatusChip(a.status)],
             ]),
           ]),
@@ -347,6 +351,9 @@ class _AdminSettingsState extends State<AdminSettings> {
           pad: 0,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 4), child: PanelTitle('Admin users', 'Manage access and roles', right: AButton('Add admin', strong: true, icon: Ic.plus, onTap: _later))),
+            if (admin.live)
+              Padding(padding: const EdgeInsets.all(20), child: Text('Admin accounts are managed when Firebase is connected.', style: T.small.ink2))
+            else
             for (final (n, e, r, s) in _users)
               Container(
                 padding: const EdgeInsets.all(16),
@@ -379,7 +386,7 @@ class _AdminSettingsState extends State<AdminSettings> {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
             child: PanelTitle('Audit log', 'Recent administrator actions', right: Row(children: [Drop(_who, ['All users', ...{for (final a in admin.audit) a.admin}], onChanged: (v) => setState(() => _who = v)), hgap(8), AButton('Export log', strong: true, outline: true, onTap: () => toast(context, 'Export comes when the real database is connected'))])),
           ),
-          Grid(const ['Date & time', 'Admin', 'Action', 'Area', 'Details', 'IP address'], pad: 20, flex: const [14, 17, 15, 13, 19, 12], [
+          Grid(const ['Date & time', 'Admin', 'Action', 'Area', 'Details', 'IP address'], pad: 20, empty: 'No actions yet.', flex: const [14, 17, 15, 13, 19, 12], [
             for (final a in log) [cell(a.when, grey: true), cell(a.admin, bold: true), cell(a.action), Tag(a.area, bg: C.neutralBg, fg: C.forest), cell(a.details), cell(a.ip, grey: true)],
           ]),
         ]),
