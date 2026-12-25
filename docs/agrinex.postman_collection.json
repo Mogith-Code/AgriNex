@@ -1,0 +1,159 @@
+{
+  "info": {
+    "name": "AgriNex API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{idToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "idToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Recommend Crop",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/recommend/crop",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "recommend",
+            "crop"
+          ],
+          "query": []
+        },
+        "description": "The 3 best crops, the crops to avoid and a 3-season plan.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fieldId\": \"field-1\",\n  \"season\": \"Maha\",\n  \"lastCrop\": \"Potato\",\n  \"readings\": {\n    \"moisture\": 42,\n    \"ph\": 6.4,\n    \"soilTemp\": 21,\n    \"airTemp\": 24,\n    \"humidity\": 78\n  },\n  \"soilReport\": {\n    \"N\": 18,\n    \"P\": 24,\n    \"K\": 110,\n    \"pH\": 6.4,\n    \"EC\": 0.8\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "Recommend Fertilizer",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/recommend/fertilizer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "recommend",
+            "fertilizer"
+          ],
+          "query": []
+        },
+        "description": "Doses for one acre.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"crop\": \"Beans\",\n  \"N\": 18,\n  \"P\": 24,\n  \"K\": 110,\n  \"moisture\": 42\n}"
+        }
+      }
+    },
+    {
+      "name": "Watering Advice",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/watering/advice",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "watering",
+            "advice"
+          ],
+          "query": []
+        },
+        "description": "Advice only. The device keeps its own safety rules.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"crop\": \"Potato\",\n  \"moisture\": 38\n}"
+        }
+      }
+    },
+    {
+      "name": "Rain",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/weather?lat=6.95&lng=80.79",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "weather"
+          ],
+          "query": [
+            {
+              "key": "lat",
+              "value": "6.95"
+            },
+            {
+              "key": "lng",
+              "value": "80.79"
+            }
+          ]
+        },
+        "description": "Rain for the next 7 days."
+      }
+    }
+  ]
+}

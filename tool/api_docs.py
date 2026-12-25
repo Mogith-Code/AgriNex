@@ -1,0 +1,37 @@
+"""Writes docs/openapi.json and the Postman collection from the backend code.
+Run: backend/.venv/Scripts/python tool/api_docs.py"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+from app.config import Settings  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+BODIES = {
+    "/v1/recommend/crop": {"fieldId": "field-1", "season": "Maha", "lastCrop": "Potato", "readings": {"moisture": 42, "ph": 6.4, "soilTemp": 21, "airTemp": 24, "humidity": 78}, "soilReport": {"N": 18, "P": 24, "K": 110, "pH": 6.4, "EC": 0.8}},
+    "/v1/recommend/fertilizer": {"crop": "Beans", "N": 18, "P": 24, "K": 110, "moisture": 42},
+    "/v1/watering/advice": {"crop": "Potato", "moisture": 38},
+}
+QUERY = {"/v1/weather": [{"key": "lat", "value": "6.95"}, {"key": "lng", "value": "80.79"}]}
+
+spec = create_app(Settings({"DUMMY_AUTH": "true"})).openapi()
+items = []
+for path, methods in spec["paths"].items():
+    for method, info in methods.items():
+        query = QUERY.get(path, [])
+        url = {"raw": "{{baseUrl}}" + path + ("?" + "&".join(f"{q['key']}={q['value']}" for q in query) if query else ""), "host": ["{{baseUrl}}"], "path": path.strip("/").split("/"), "query": query}
+        request = {"method": method.upper(), "url": url, "description": info.get("description", "")}
+        if path in BODIES:
+            request |= {"header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": json.dumps(BODIES[path], indent=2)}}
+        items.append({"name": info["summary"], "request": request})
+collection = {
+    "info": {"name": "AgriNex API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+    "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{idToken}}", "type": "string"}]},
+    "variable": [{"key": "baseUrl", "value": "http://localhost:8000"}, {"key": "idToken", "value": ""}],
+    "item": items,
+}
+for name, data in [("openapi.json", spec), ("agrinex.postman_collection.json", collection)]:
+    (ROOT / "docs" / name).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf8", newline="\n")
+    print("Wrote docs/" + name)
