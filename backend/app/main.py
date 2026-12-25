@@ -4,6 +4,7 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import scans
 from . import schemas as s
 from . import weather
 from .auth import signed_in
@@ -23,7 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.allowed_origins,
         allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?" if settings.dummy_auth else None,
         allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type"] + (["X-Dev-User", "X-Dev-Role"] if settings.dummy_auth else []),
     )
     user = [Depends(signed_in)]
 
@@ -103,4 +104,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Rain for the next 7 days."""
         return weather.forecast(lat, lng)
 
+    api.include_router(scans.routes(scans.MemoryStore() if settings.dummy_auth else None))
     return api

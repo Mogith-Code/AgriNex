@@ -1,5 +1,5 @@
 """Checks the Firebase sign-in token on every request."""
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from google.auth import exceptions
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -15,7 +15,9 @@ def signed_in(request: Request) -> dict:
     """The user's id and role. The role comes from the token, never from the request body."""
     settings = request.app.state.settings
     if settings.dummy_auth:
-        return {"uid": "dev-user", "role": "farmer"}
+        # Development only: the caller may say who it is.
+        role = request.headers.get("x-dev-role", "farmer")
+        return {"uid": request.headers.get("x-dev-user", "dev-user")[:40], "role": role if role in ("farmer", "officer", "admin") else "farmer"}
     kind, _, token = request.headers.get("authorization", "").partition(" ")
     if kind.lower() != "bearer" or not token:
         raise HTTPException(401, "Please sign in.")
@@ -28,3 +30,9 @@ def signed_in(request: Request) -> dict:
     if not claims or claims.get("iss") != f"https://securetoken.google.com/{settings.firebase_project}" or not claims.get("sub"):
         raise HTTPException(401, "Please sign in again.")
     return {"uid": claims["sub"], "role": claims.get("role", "farmer")}
+
+
+def admin(user: dict = Depends(signed_in)) -> dict:
+    if user["role"] != "admin":
+        raise HTTPException(403, "Only an admin can do this.")
+    return user
