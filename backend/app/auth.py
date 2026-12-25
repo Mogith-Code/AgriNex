@@ -1,0 +1,30 @@
+"""Checks the Firebase sign-in token on every request."""
+from fastapi import HTTPException, Request
+from google.auth import exceptions
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
+
+_google = google_requests.Request()
+
+
+def verify(token: str, project: str) -> dict:
+    return id_token.verify_firebase_token(token, _google, audience=project)
+
+
+def signed_in(request: Request) -> dict:
+    """The user's id and role. The role comes from the token, never from the request body."""
+    settings = request.app.state.settings
+    if settings.dummy_auth:
+        return {"uid": "dev-user", "role": "farmer"}
+    kind, _, token = request.headers.get("authorization", "").partition(" ")
+    if kind.lower() != "bearer" or not token:
+        raise HTTPException(401, "Please sign in.")
+    try:
+        claims = verify(token, settings.firebase_project)
+    except exceptions.TransportError:
+        raise HTTPException(503, "Sign-in could not be checked. Please try again.")
+    except (ValueError, exceptions.GoogleAuthError):
+        raise HTTPException(401, "Please sign in again.")
+    if not claims or claims.get("iss") != f"https://securetoken.google.com/{settings.firebase_project}" or not claims.get("sub"):
+        raise HTTPException(401, "Please sign in again.")
+    return {"uid": claims["sub"], "role": claims.get("role", "farmer")}
