@@ -96,6 +96,7 @@ void main() {
     expect(find.text('Renujaan Ravichandran'), findsNothing, reason: 'no sample officers next to real ones');
     await tap(tester, 'Book');
     expect(current(tester), 'F42');
+    expect(app.fieldName, 'Field 1', reason: 'a new farmer has no sample field name');
     expect((app.visitDay, app.visitTime), (DateTime(2026, 12, 28), '11:00 AM'), reason: 'the first free time');
     await tap(tester, '9:00 AM');
     expect(app.visitTime, '11:00 AM');

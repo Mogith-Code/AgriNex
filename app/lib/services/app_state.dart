@@ -197,7 +197,7 @@ class AppState extends ChangeNotifier {
     newReport = null;
     report = const SoilReport();
     settingUp = false;
-    fieldName = 'Field 1, Potato plot';
+    fieldName = demo || !liveVisits ? 'Field 1, Potato plot' : 'Field 1';
     alerts = {'Watering alerts': true, 'Soil warnings': true, 'Device offline': true, 'Disease risk': true, 'Payment updates': false};
   }
 
