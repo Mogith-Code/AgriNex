@@ -54,6 +54,7 @@ class AdminOfficer(BaseModel):
 
 class AdminPayment(BaseModel):
     id: str
+    uid: str
     farmer: str
     plan: str
     amount: int
@@ -209,7 +210,7 @@ def routes(people, visits, accounts, rules: dict[str, Rule], notices, audit: Aud
     def payments(user: dict = Depends(ready)):
         """Newest first. Payments that were never finished are left out."""
         rows = [p for p in list(accounts.payments.values()) if p["status"] not in ("pending", "cancelled")]
-        return [{"id": p["id"], "farmer": people.farmers.get(p["uid"], {}).get("name") or p["name"] or "Unknown farmer", "plan": p["plan"], "amount": p["amount"], "status": p["status"], "payhereRef": p.get("payhereRef"), "at": p.get("paidAt") or p["createdAt"]}
+        return [{"id": p["id"], "uid": p["uid"], "farmer": people.farmers.get(p["uid"], {}).get("name") or p["name"] or "Unknown farmer", "plan": p["plan"], "amount": p["amount"], "status": p["status"], "payhereRef": p.get("payhereRef"), "at": p.get("paidAt") or p["createdAt"]}
                 for p in sorted(rows, key=lambda p: p["createdAt"], reverse=True)]
 
     @api.get("/crop-rules", response_model=list[CropRule])
