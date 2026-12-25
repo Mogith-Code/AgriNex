@@ -13,7 +13,7 @@ from .auth import signed_in
 from .schemas import In
 
 log = logging.getLogger("agrinex")
-Type = Literal["watering", "soil", "offline", "disease", "payment", "expert", "report"]
+Type = Literal["watering", "soil", "offline", "disease", "payment", "expert", "report", "booking", "alert"]
 
 
 class Notice(BaseModel):
@@ -72,9 +72,9 @@ class Notices:
         return notice
 
     def push(self, uid: str, notice: dict):
-        """An expert answer always goes out: the farmer asked for it."""
+        """Answers to something the person asked for always go out."""
         for token, alerts in list(self.tokens.get(uid, {}).items()):
-            if self.sender is None or (notice["type"] != "expert" and notice["type"] not in alerts):
+            if self.sender is None or (notice["type"] not in ("expert", "report", "booking", "alert") and notice["type"] not in alerts):
                 continue
             try:
                 if not self.sender.send(token, notice):

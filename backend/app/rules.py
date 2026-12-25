@@ -16,7 +16,7 @@ class Rule:
     legume: bool
     moisture: list
     ph: list
-    temp: list
+    temp: list | None  # None = not known, then it is not checked
     avoidAfter: list
     days: list | None
     note: str
@@ -25,6 +25,9 @@ class Rule:
     fertilizerKgPerHa: list
     source: str
     toCheck: list
+    # Texts the admin writes in A11.
+    fertilizerText: str = ""
+    treatmentText: str = ""
 
     @property
     def target(self):
@@ -50,7 +53,7 @@ class Rule:
 
 
 def load_rules(path=HERE / "crop_rules.json") -> dict[str, Rule]:
-    # Later: read from the Firestore collection `cropRules`, which the admin edits (A11).
+    # The admin edits them in A11. Changes stay in memory until the Firestore collection `cropRules` is connected.
     return {r["crop"]: Rule(**r) for r in json.loads(path.read_text(encoding="utf8"))}
 
 
@@ -75,10 +78,11 @@ def match(rule: Rule, values: dict) -> tuple[int, list[str], list[str]]:
         ("moisture", rule.moisture, 40, 2, "soil moisture", "%"),
         ("airTemp", rule.temp, 12, 3, "air temperature", "°C"),
     ]
-    for key, (low, high), slack, weight, name, unit in checks:
+    for key, limits, slack, weight, name, unit in checks:
         value = values.get(key)
-        if value is None:
+        if value is None or limits is None:
             continue
+        low, high = limits
         parts.append((fit(value, low, high, slack), weight))
         if low <= value <= high:
             good.append(f"Suits your {name} {_num(value)}{unit}")

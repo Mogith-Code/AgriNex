@@ -20,6 +20,8 @@ class Settings:
         self.payhere_email = env.get("PAYHERE_EMAIL", "receipts@example.com")
         # The address of this service on the internet, for PayHere's answer.
         self.public_url = env.get("PUBLIC_URL", "").rstrip("/")
+        # Sample farmers and officers from /seed, only with DUMMY_AUTH.
+        self.seed = env.get("SEED", "true").lower() == "true"
         self.push = env.get("PUSH", "false").lower() == "true"
         if bool(self.payhere_id) != bool(self.payhere_secret):
             raise RuntimeError("Set both PAYHERE_MERCHANT_ID and PAYHERE_MERCHANT_SECRET")

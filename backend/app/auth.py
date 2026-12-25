@@ -12,7 +12,15 @@ def verify(token: str, project: str) -> dict:
 
 
 def signed_in(request: Request) -> dict:
-    """The user's id and role. The role comes from the token, never from the request body."""
+    """The user's id, role and phone. They come from the token, never from the request body."""
+    user = _who(request)
+    people = getattr(request.app.state, "people", None)
+    if people and people.suspended(user["uid"]):
+        raise HTTPException(403, "Your account is paused. Please contact AgriNex.", headers={"X-Account": "suspended"})
+    return user
+
+
+def _who(request: Request) -> dict:
     settings = request.app.state.settings
     if settings.dummy_auth:
         # Development only: the caller may say who it is.
@@ -29,7 +37,7 @@ def signed_in(request: Request) -> dict:
         raise HTTPException(401, "Please sign in again.")
     if not claims or claims.get("iss") != f"https://securetoken.google.com/{settings.firebase_project}" or not claims.get("sub"):
         raise HTTPException(401, "Please sign in again.")
-    return {"uid": claims["sub"], "role": claims.get("role", "farmer")}
+    return {"uid": claims["sub"], "role": claims.get("role", "farmer"), "phone": claims.get("phone_number", "")}
 
 
 def admin(user: dict = Depends(signed_in)) -> dict:

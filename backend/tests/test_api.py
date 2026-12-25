@@ -50,7 +50,7 @@ def test_unknown_last_crop_gives_no_avoid_list(api):
     ({"readings": {"humidity": 70}}, 422),
     ({"readings": {"ph": 20}}, 422),
     ({"season": "Summer"}, 422),
-    ({"soilReportId": "r1", "readings": None}, 501),
+    ({"soilReportId": "r1", "readings": None}, 404),
     ({"extra": 1}, 422),
 ])
 def test_bad_requests(api, change, code):

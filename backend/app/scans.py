@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .auth import admin, signed_in
@@ -104,7 +104,7 @@ def read_photo(text: str) -> bytes:
     return photo
 
 
-def routes(store: MemoryStore | None, notices=None) -> APIRouter:
+def routes(store: MemoryStore | None, notices=None, audit=None) -> APIRouter:
     api = APIRouter(tags=["Leaf Doctor expert"])
 
     def ready():
@@ -146,10 +146,12 @@ def routes(store: MemoryStore | None, notices=None) -> APIRouter:
         return [s for s in ready().all() if s["status"] == "expert"]
 
     @api.post("/v1/admin/scans/{id}/answer", response_model=AdminScan)
-    def answer(id: str, body: Answer, jobs: BackgroundTasks, user: dict = Depends(admin)):
+    def answer(id: str, body: Answer, request: Request, jobs: BackgroundTasks, user: dict = Depends(admin)):
         scan = own(id, user)
         if scan["status"] != "expert":
             raise HTTPException(409, "This scan already has an answer.")
+        if audit:
+            audit.write(request, user, "Answered scan", "Leaf Doctor", f"{body.disease} · {scan['farmerName'] or 'Unknown farmer'}")
         if notices:
             notices.tell(jobs, scan["uid"], "expert", "Answer from an agriculture expert", body.disease, f"scan-{id}")
         return store.update(id, status="watching", expertAnswer={**body.model_dump(), "answeredAt": datetime.now(timezone.utc)})
