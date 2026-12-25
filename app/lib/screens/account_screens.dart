@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import '../kit/kit.dart';
+import '../services/account.dart';
 import '../services/app_state.dart';
 import '../services/dummy_data.dart';
 import '../services/models.dart';
+import '../services/share.dart';
+import 'crop_screens.dart' show num1;
+import 'leaf_screens.dart' show share;
+import 'setup_screens.dart' show addDevice, errorText;
 
 /// F57–F70: notifications, profile, plan, payments, help and empty states.
 final Map<String, WidgetBuilder> accountScreens = {
@@ -33,40 +38,29 @@ class UnreadDot extends StatelessWidget {
 }
 
 Widget _notifications(BuildContext context) {
-  AppRow n(Ic i, String t, String time, Tile tone, String to, [bool unread = false]) {
-    final u = unread && !app.notificationsRead;
-    return AppRow(icon: i, tile: tone, title: t, titleStyle: u ? T.headline : T.body, subtitle: time, chevron: false, top: true, trailing: u ? const UnreadDot() : null, onTap: () => open(context, to));
+  final today = app.now();
+  AppRow row(Notice n) {
+    final (icon, tone) = switch (n.type) {
+      NoticeType.offline => (Ic.wifiOff, Tile.danger),
+      NoticeType.disease => (Ic.humidity, Tile.warn),
+      NoticeType.watering => (Ic.droplet, Tile.teal),
+      NoticeType.soil => (Ic.alert, Tile.warn),
+      NoticeType.expert => (Ic.user, Tile.teal),
+      NoticeType.report => (Ic.report, Tile.green),
+      NoticeType.payment => (Ic.money, Tile.green),
+    };
+    final time = sameDay(n.at, today) ? clockTime(n.at) : sameDay(n.at, today.subtract(const Duration(days: 1))) ? 'Yesterday' : dayName(n.at);
+    return AppRow(icon: icon, tile: tone, title: n.title, titleStyle: n.read ? T.body : T.headline, subtitle: '$time · ${n.detail}', chevron: false, top: true, trailing: n.read ? null : const UnreadDot(), onTap: () => open(context, app.openNotice(n)));
   }
 
+  final now = [for (final n in app.notices) if (sameDay(n.at, today)) n], old = [for (final n in app.notices) if (!sameDay(n.at, today)) n];
   return AppScreen(
-    nav: NavBar(title: 'Notifications', side: 156, right: TextAction('Mark all as read', onTap: () => app.update(() => app.notificationsRead = true))),
+    nav: NavBar(title: 'Notifications', side: 156, right: app.notices.any((n) => !n.read) ? TextAction('Mark all as read', onTap: app.readNotices) : null),
     children: [
-      if (app.scans.any((s) => s.expert?.answer != null)) ...[
-        Group(header: 'New', children: [
-          for (final s in app.scans.where((s) => s.expert?.answer != null))
-            AppRow(icon: Ic.user, tile: Tile.teal, title: 'Answer from an agriculture expert', titleStyle: T.headline, subtitle: s.name, chevron: false, top: true, onTap: () {
-              app.update(() {
-                app.openScan = s;
-                app.leafImage = s.image;
-                app.leafBytes = s.bytes;
-              });
-              open(context, 'F54');
-            }),
-        ]),
-        gap(24),
-      ],
-      Group(header: 'Today', children: [
-        n(Ic.wifiOff, 'Device offline', '9:40 AM · Home garden', Tile.danger, 'F28', true),
-        n(Ic.humidity, 'High humidity: fungal disease risk', '8:20 AM · Field 1', Tile.warn, 'F21', true),
-        n(Ic.droplet, 'Watering finished: 35 L used', '6:10 AM · Field 1', Tile.teal, 'F22', true),
-        n(Ic.alert, 'Soil moisture low in Field 1', '5:58 AM · Field 1', Tile.warn, 'F27'),
-      ]),
-      gap(24),
-      Group(header: 'Earlier', children: [
-        n(Ic.user, 'Answer from an agriculture expert', 'Yesterday · Potato Early Blight', Tile.teal, 'F54', true),
-        n(Ic.report, 'Your soil report is ready', 'Tuesday, 20 October · Renujaan Ravichandran', Tile.green, 'F45'),
-        n(Ic.money, 'Payment received: LKR 1,500', 'Monday, 19 October · Smart Farm', Tile.green, 'F64'),
-      ]),
+      if (app.notices.isEmpty) Text('No notifications yet. Watering, soil and disease alerts will show here.', style: T.body.ink2),
+      if (now.isNotEmpty) Group(header: 'Today', children: [for (final n in now) row(n)]),
+      if (now.isNotEmpty && old.isNotEmpty) gap(24),
+      if (old.isNotEmpty) Group(header: 'Earlier', children: [for (final n in old) row(n)]),
     ],
   );
 }
@@ -77,20 +71,20 @@ Widget _profile(BuildContext context) => AppScreen(
       children: [
         AppCard(
           child: Row(children: [
-            Avatar(src: AppConfig.dummyData ? Img.mogith : null, name: app.name, size: 72),
+            Avatar(src: app.demo ? Img.mogith : null, name: app.name, size: 72),
             hgap(16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 FittedBox(fit: BoxFit.scaleDown, child: Text(app.name, style: T.title2)),
                 Text('+94 ${app.phone}', style: T.sub.ink2),
-                Text('${app.district} · 2 fields · 1.2 acres', style: T.sub.ink2),
+                Text('${app.district} · ${app.demo ? '2 fields' : '1 field'} · ${num1(app.landAcres)} acres', style: T.sub.ink2),
               ]),
             ),
           ]),
         ),
         gap(24),
         Group(children: [
-          AppRow(icon: Ic.wifi, title: 'My fields and devices', value: const RowValue('2 fields'), onTap: () => open(context, 'F59')),
+          AppRow(icon: Ic.wifi, title: 'My fields and devices', value: RowValue(app.demo ? '2 fields' : '1 field'), onTap: () => open(context, 'F59')),
           AppRow(icon: Ic.star, title: 'My plan', value: RowValue(app.plan), onTap: () => open(context, 'F60')),
           AppRow(icon: Ic.money, title: 'Payment history', onTap: () => open(context, 'F63')),
           AppRow(icon: Ic.calendar, title: 'Saved crop plans', value: RowValue(app.hasCropPlans ? '2 plans' : ''), onTap: () => open(context, app.hasCropPlans ? 'F39' : 'F68')),
@@ -99,9 +93,9 @@ Widget _profile(BuildContext context) => AppScreen(
         Group(children: [
           AppRow(icon: Ic.help, title: 'Help and support', onTap: () => open(context, 'F65')),
           AppRow(icon: Ic.settings, title: 'Settings', onTap: () => open(context, 'F66')),
-          AppRow(icon: Ic.logout, title: 'Sign out', danger: true, chevron: false, onTap: () {
-            app.signOut();
-            reset(context, 'F08');
+          AppRow(icon: Ic.logout, title: 'Sign out', danger: true, chevron: false, onTap: () async {
+            await app.signOut();
+            if (context.mounted) reset(context, 'F08');
           }),
         ]),
         gap(24),
@@ -134,10 +128,11 @@ Widget _fields(BuildContext context) {
   return AppScreen(nav: const NavBar(title: 'My fields and devices'), children: [
     AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        head('Field 1', 'Potato plot · 1 acre', app.hasDevice ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'No device', icon: Ic.wifiOff)),
-        if (app.hasDevice) _device(context, 'AGX-2041', 'Field 1 device · Last sync 2 min ago', 'F26'),
+        head('Field 1', app.demo ? 'Potato plot · 1 acre' : '${num1(app.landAcres)} acres', app.hasDevice ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'No device', icon: Ic.wifiOff)),
+        if (app.hasDevice) _device(context, app.deviceId, 'Field 1 device · Last sync 2 min ago', 'F26'),
       ]),
     ),
+    if (app.demo) ...[
     gap(16),
     AppCard(
       onTap: () => open(context, 'F70'),
@@ -146,10 +141,14 @@ Widget _fields(BuildContext context) {
         _device(context, 'Garden device', 'Offline since 9:40 AM', 'F28', offline: true),
       ]),
     ),
+    ],
     gap(24),
-    Button('Add field', icon: Ic.plus, onTap: () => open(context, 'F17')),
+    Button('Add field', icon: Ic.plus, onTap: () {
+      app.addingField = true;
+      open(context, 'F17');
+    }),
     gap(12),
-    Button('Add device', kind: Btn.secondary, icon: Ic.qr, onTap: () => open(context, 'F15')),
+    Button('Add device', kind: Btn.secondary, icon: Ic.qr, onTap: () => addDevice(context)),
     gap(24),
     const Note('Automatic watering continues on an offline device.'),
   ]);
@@ -172,11 +171,12 @@ class _MyPlanState extends State<_MyPlan> {
   Future<void> _cancel() async {
     final yes = await confirm(context, title: 'Cancel your plan?', message: 'Your device must be returned if you cancel.', cancel: 'Keep plan', ok: 'Cancel plan', destructive: true, boldCancel: true);
     if (!yes || !mounted) return;
-    app.update(() {
-      app.plan = 'Free';
-      app.hasDevice = false;
-    });
-    reset(context, 'F58');
+    try {
+      await app.cancelPlan();
+      if (mounted) reset(context, 'F58');
+    } catch (e) {
+      if (mounted) toast(context, errorText(e));
+    }
   }
 
   @override
@@ -200,8 +200,8 @@ class _MyPlanState extends State<_MyPlan> {
               gap(16),
               Text(p.name, style: T.title1.c(C.white)),
               gap(4),
-              Text.rich(TextSpan(text: money(p.price), style: T.title2.c(C.lime), children: [TextSpan(text: ' / month', style: T.sub.c(white80))])),
-              if (p.price > 0) ...[gap(12), Text('Renews on 19 Nov 2026', style: T.foot.c(white80))],
+              Text.rich(TextSpan(text: money(p.amount(yearly: app.planYearly)), style: T.title2.c(C.lime), children: [TextSpan(text: app.planYearly ? ' / year' : ' / month', style: T.sub.c(white80))])),
+              if (app.renewsAt != null) ...[gap(12), Text('Renews on ${mediumDate(app.renewsAt!)}', style: T.foot.c(white80))],
             ]),
           ),
         ]),
@@ -252,7 +252,10 @@ Widget _changePlan(BuildContext context) {
           ], 8),
           if (p.name == picked) ...[
             gap(16),
-            Button('Switch to ${p.name}', onTap: () {
+            Button('Switch to ${p.name}', onTap: () async {
+              // The device belongs to Smart Farm.
+              if (p.price > 0 && p.name != 'Smart Farm' && app.hasDevice && !await confirm(context, title: 'Switch to ${p.name}?', message: 'Your device must be returned. Live monitoring and automatic watering will stop.', cancel: 'Keep plan', ok: 'Switch', boldCancel: true)) return;
+              if (!context.mounted) return;
               app.update(() {
                 app.chosenPlan = p.name;
                 app.yearly = false;
@@ -311,54 +314,58 @@ Widget _group(BuildContext context) {
 }
 
 Widget _payments(BuildContext context) {
-  const rows = [('19 Oct 2026', true), ('19 Sep 2026', true), ('20 Aug 2026', true), ('19 Aug 2026', false), ('19 Jul 2026', true)];
+  final now = app.now(), since = addMonths(now, -3), all = app.payments;
+  final sum = all.where((p) => p.ok && p.at.isAfter(since)).fold(0, (a, p) => a + p.amount);
   return AppScreen(nav: const NavBar(title: 'Payment history'), children: [
-    ForestCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('Paid in last 3 months', style: T.foot.c(white80)), gap(4), Text('LKR 4,500', style: T.large.c(C.lime))])),
+    ForestCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('Paid in last 3 months', style: T.foot.c(white80)), gap(4), Text(money(sum), style: T.large.c(C.lime))])),
     gap(24),
-    Group(header: '2026', children: [
-      for (final (d, ok) in rows)
-        AppRow(
-          icon: Ic.money,
-          title: 'Smart Farm',
-          titleStyle: T.headline,
-          subtitle: d,
-          value: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('LKR 1,500', style: T.headline), gap(4), ok ? const Status(Tone.good, 'Paid') : const Status(Tone.danger, 'Failed')]),
-          onTap: () => ok ? open(context, 'F64') : toast(context, 'This payment failed, so there is no receipt.'),
-        ),
-    ]),
-    gap(12),
-    Text('Tap a payment to view its receipt.', style: T.foot.ink2, textAlign: TextAlign.center),
+    if (all.isEmpty) Text('No payments yet.', style: T.body.ink2, textAlign: TextAlign.center),
+    for (final year in {for (final p in all) p.at.year}) ...[
+      Group(header: '$year', children: [
+        for (final p in all.where((p) => p.at.year == year))
+          AppRow(
+            icon: Ic.money,
+            title: p.plan,
+            titleStyle: T.headline,
+            subtitle: mediumDate(p.at),
+            value: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(money(p.amount), style: T.headline), gap(4), p.ok ? const Status(Tone.good, 'Paid') : const Status(Tone.danger, 'Failed')]),
+            onTap: () {
+              if (!p.ok) return toast(context, 'This payment failed, so there is no receipt.');
+              app.update(() => app.openPayment = p);
+              open(context, 'F64');
+            },
+          ),
+      ]),
+      gap(12),
+    ],
+    if (all.isNotEmpty) Text('Tap a payment to view its receipt.', style: T.foot.ink2, textAlign: TextAlign.center),
   ]);
 }
 
-Widget _receipt(BuildContext context) => AppScreen(nav: const NavBar(title: 'Receipt'), children: [
-      AppCard(
-        child: Column(children: [
-          Container(width: 56, height: 56, alignment: Alignment.center, decoration: const BoxDecoration(color: C.goodBg, shape: BoxShape.circle), child: const AppIcon(Ic.check, size: 28, stroke: 2.4, color: C.goodFg)),
-          gap(12),
-          const Status(Tone.good, 'Payment successful'),
-          gap(8),
-          Text('LKR 1,500', style: T.title1),
-          Text('Smart Farm · Monthly', style: T.sub.ink2),
-        ]),
-      ),
-      gap(16),
-      Group(children: [
-        const KV('Receipt number', 'AGR-104829'),
-        const KV('Payment date', 'Monday, 19 October 2026'),
-        const KV('Paid by', 'Card ending 4821'),
-        const KV('PayHere reference', 'PH-839201847'),
-        const KV('Plan period', '19 Oct – 18 Nov 2026'),
-        const KV('Tax', 'LKR 0'),
-        TotalKV('Total', 'LKR 1,500'),
+Widget _receipt(BuildContext context) {
+  final p = app.receipt;
+  if (p == null) return AppScreen(nav: const NavBar(title: 'Receipt'), children: [Text('There is no receipt yet.', style: T.body.ink2)]);
+  return AppScreen(nav: const NavBar(title: 'Receipt'), children: [
+    AppCard(
+      child: Column(children: [
+        Container(width: 56, height: 56, alignment: Alignment.center, decoration: const BoxDecoration(color: C.goodBg, shape: BoxShape.circle), child: const AppIcon(Ic.check, size: 28, stroke: 2.4, color: C.goodFg)),
+        gap(12),
+        const Status(Tone.good, 'Payment successful'),
+        gap(8),
+        Text(money(p.amount), style: T.title1),
+        Text('${p.plan} · ${p.yearly ? 'Yearly' : 'Monthly'}', style: T.sub.ink2),
       ]),
-      gap(24),
-      Button('Download receipt', icon: Ic.download, onTap: () => toast(context, 'Receipt files come in a later phase')),
-      gap(8),
-      Button('Share receipt', kind: Btn.text, icon: Ic.share, onTap: () => toast(context, 'Sharing comes in a later phase')),
-      gap(8),
-      const IconText(Ic.lock, 'Secure payment by PayHere', size: 14, center: true),
-    ]);
+    ),
+    gap(16),
+    Group(children: [for (final (k, v) in receiptRows(p)) KV(k, v), TotalKV('Total', money(p.amount))]),
+    gap(24),
+    Button('Download receipt', icon: Ic.download, onTap: () => share(context, () => shareReceiptFile(p))),
+    gap(8),
+    Button('Share receipt', kind: Btn.text, icon: Ic.share, onTap: () => share(context, () => shareText(receiptText(p)))),
+    gap(8),
+    const IconText(Ic.lock, 'Secure payment by PayHere', size: 14, center: true),
+  ]);
+}
 
 class _Help extends StatefulWidget {
   const _Help();
@@ -422,7 +429,7 @@ Widget _settings(BuildContext context) {
   const icons = {'Watering alerts': Ic.droplet, 'Soil warnings': Ic.alert, 'Device offline': Ic.wifi, 'Disease risk': Ic.leaf, 'Payment updates': Ic.money};
   return AppScreen(nav: const NavBar(title: 'Settings'), children: [
     Group(header: 'Notifications', children: [
-      for (final e in app.alerts.entries) AppRow(icon: icons[e.key], tile: Tile.teal, title: e.key, trailing: Toggle(e.value, label: e.key, onChanged: (v) => app.update(() => app.alerts[e.key] = v))),
+      for (final e in app.alerts.entries) AppRow(icon: icons[e.key], tile: Tile.teal, title: e.key, trailing: Toggle(e.value, label: e.key, onChanged: (v) => app.setAlert(e.key, v))),
     ]),
     gap(24),
     Group(header: 'App settings', children: [

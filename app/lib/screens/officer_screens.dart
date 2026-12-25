@@ -524,9 +524,9 @@ Widget _profile(BuildContext context) {
       Button('Edit profile details', kind: Btn.secondary, onTap: edit),
       gap(12),
       // Not in Figma: the officer design has no way to sign out.
-      Button('Sign out', kind: Btn.text, onTap: () {
-        app.signOut();
-        reset(context, 'O02');
+      Button('Sign out', kind: Btn.text, onTap: () async {
+        await app.signOut();
+        if (context.mounted) reset(context, 'O02');
       }),
     ],
   );
