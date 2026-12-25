@@ -1,0 +1,30 @@
+# Secrets – never commit
+.env
+.env.*
+!.env.example
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.jks
+*.keystore
+key.properties
+
+# Datasets are added by the team later
+/ml/data/
+
+# Build output and tools
+build/
+.dart_tool/
+.flutter-plugins*
+.idea/
+*.iml
+.gradle/
+local.properties
+node_modules/
+__pycache__/
+.venv/
+.pytest_cache/
+*.log
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
