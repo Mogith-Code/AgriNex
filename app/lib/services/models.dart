@@ -1,6 +1,38 @@
 enum Role { farmer, officer }
 
+/// Text for a sensor value. A missing value (NaN) is shown as a dash, never as a number.
+String show(double v, {int digits = 0, String unit = ''}) => v.isNaN ? '–' : '${v.toStringAsFixed(digits)}$unit';
+
+/// One pump run.
+class PumpRun {
+  const PumpRun(this.start, this.length, this.litres, {this.manual = false});
+  final DateTime start;
+  final Duration length;
+  final double litres;
+  final bool manual;
+}
+
+/// One hour of `/devices/{id}/history`. Missing values are NaN.
+class HourSummary {
+  const HourSummary(this.time, {this.moisture = double.nan, this.ph = double.nan, this.soilTemp = double.nan, this.airTemp = double.nan, this.humidity = double.nan, this.litres = 0, this.runs = const []});
+  final DateTime time;
+  final double moisture, ph, soilTemp, airTemp, humidity, litres;
+  final List<PumpRun> runs;
+}
+
+/// What happened to a command.
+enum CommandResult {
+  done,
+
+  /// The device got it but did not start the pump (rest time or sensor fault).
+  refused,
+
+  /// No answer from the device or no internet.
+  noAnswer,
+}
+
 /// One live reading from the field device. Field names match `/devices/{id}/live`.
+/// A sensor without a reading is NaN.
 class Reading {
   const Reading({required this.moisture, required this.ph, required this.soilTemp, required this.airTemp, required this.humidity, this.pump = false, this.mode = 'auto', this.litresToday = 0, this.pumpRuns = 0, this.fault = false, this.target = (40, 60)});
   final double moisture, ph, soilTemp, airTemp, humidity, litresToday;

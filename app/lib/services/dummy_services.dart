@@ -28,6 +28,14 @@ class DummyPayments implements PaymentService {
   }
 }
 
+/// DUMMY Wi-Fi setup. Every password works.
+class DummySetup implements DeviceSetup {
+  @override
+  Future<List<(String, int)>> networks() async => const [('Mogith_Home', -48), ('Dialog 4G', -63), ('Farm_Office', -79)];
+  @override
+  Future<bool> connect(String ssid, String password) async => true;
+}
+
 /// DUMMY field device. Runs the same watering rules as the ESP32.
 class DummyDevice extends DeviceService {
   DummyDevice() {
@@ -40,21 +48,26 @@ class DummyDevice extends DeviceService {
   double _moisture = 42, _litres = 35, _runLitres = 0, _start = 42;
 
   @override
+  bool get isDummy => true;
+  @override
   bool get online => true;
+  @override
+  int? get rssi => -55;
+  @override
+  String get firmware => 'v1.8.4';
+  @override
+  bool get resting => _rules.resting(_clock.elapsed);
   @override
   double get litresThisRun => _runLitres;
   @override
   double get startMoisture => _start;
   @override
-  Duration get left {
-    final d = (_rules.mode == PumpMode.manualOn ? _rules.manualFor : WateringRules.maxRun) - _rules.runTime(_clock.elapsed);
-    return d.isNegative ? Duration.zero : d;
-  }
+  Duration get left => _rules.left(_clock.elapsed);
 
   @override
   Reading get reading => Reading(
       moisture: _moisture, ph: 6.4, soilTemp: 21, airTemp: 24, humidity: 78,
-      pump: _rules.pumpOn, mode: _rules.mode.name, litresToday: _litres, pumpRuns: _rules.runs, target: (_rules.min, _rules.max));
+      pump: _rules.pumpOn, mode: _rules.mode.wire, litresToday: _litres, pumpRuns: _rules.runs, target: (_rules.min, _rules.max));
 
   void _apply() {
     final was = _rules.pumpOn;
@@ -80,30 +93,29 @@ class DummyDevice extends DeviceService {
   }
 
   @override
-  void waterNow({int minutes = 10}) {
-    _rules.manualFor = Duration(minutes: minutes);
-    _rules.mode = PumpMode.manualOn;
+  Future<CommandResult> waterNow({int minutes = 10}) async {
+    _rules.setMode(PumpMode.manualOn, _clock.elapsed, minutes: minutes);
     _apply();
+    return _rules.pumpOn ? CommandResult.done : CommandResult.refused;
   }
 
   @override
-  void stop() {
-    _rules.mode = PumpMode.manualOff;
+  Future<CommandResult> stop() => setAuto(false);
+
+  @override
+  Future<CommandResult> setAuto(bool on) async {
+    _rules.setMode(on ? PumpMode.auto : PumpMode.manualOff, _clock.elapsed);
     _apply();
+    return CommandResult.done;
   }
 
   @override
-  void setAuto(bool on) {
-    _rules.mode = on ? PumpMode.auto : PumpMode.manualOff;
-    _apply();
-  }
-
-  @override
-  void setTarget(int min, int max) {
+  Future<CommandResult> setTarget(int min, int max) async {
     _rules
       ..min = min
       ..max = max;
     _apply();
+    return CommandResult.done;
   }
 
   @override

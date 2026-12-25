@@ -2,6 +2,7 @@ import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'dummy_services.dart';
 import 'models.dart';
+import 'realtime_device.dart';
 
 /* Every outside service has one interface with two versions:
    a dummy one (works now) and a real one (added when the keys arrive).
@@ -19,17 +20,45 @@ abstract class PaymentService {
 }
 
 abstract class DeviceService extends ChangeNotifier {
+  /// True for the dummy device. Screens then also show the sample charts.
+  bool get isDummy => false;
   Reading get reading;
   bool get online;
+
+  /// Waiting for the first message.
+  bool get loading => false;
+
+  /// When the last message came, or null when there is none.
+  DateTime? get lastSeen => null;
+  int? get rssi => null;
+  String get firmware => '–';
 
   /// Time left of a manual run.
   Duration get left;
   double get litresThisRun;
   double get startMoisture;
-  void waterNow({int minutes = 10});
-  void stop();
-  void setAuto(bool on);
-  void setTarget(int min, int max);
+
+  /// True while the pump rests after a 20 minute run.
+  bool get resting => false;
+  Future<CommandResult> waterNow({int minutes = 10});
+  Future<CommandResult> stop();
+  Future<CommandResult> setAuto(bool on);
+  Future<CommandResult> setTarget(int min, int max);
+
+  /// Ask for the newest message now.
+  Future<void> refresh() async {}
+
+  /// Hourly history, oldest first.
+  Future<List<HourSummary>> history(int days) async => const [];
+}
+
+/// Gives a new device the farm's Wi-Fi (F16).
+abstract class DeviceSetup {
+  /// Network names with signal strength in dBm.
+  Future<List<(String, int)>> networks();
+
+  /// True when the device could join.
+  Future<bool> connect(String ssid, String password);
 }
 
 abstract class CropService {
@@ -42,16 +71,18 @@ abstract class LeafDoctorClassifier {
 }
 
 class Services {
-  Services({AuthService? auth, PaymentService? payments, DeviceService? device, CropService? crops, LeafDoctorClassifier? leaf})
+  Services({AuthService? auth, PaymentService? payments, DeviceService? device, DeviceSetup? setup, CropService? crops, LeafDoctorClassifier? leaf})
       : auth = auth ?? (AppConfig.dummyAuth ? DummyAuth() : _NotConnected()),
         payments = payments ?? (AppConfig.dummyPayments ? DummyPayments() : _NotConnected()),
-        device = device ?? (AppConfig.dummyDevice ? DummyDevice() : _OfflineDevice()),
+        device = device ?? (AppConfig.dummyDevice ? DummyDevice() : AppConfig.rtdbUrl.isEmpty ? _OfflineDevice() : RealtimeDevice(url: AppConfig.rtdbUrl, id: AppConfig.deviceId)),
+        setup = setup ?? (AppConfig.dummyDevice ? DummySetup() : HttpDeviceSetup(AppConfig.deviceSetupUrl)),
         crops = crops ?? (AppConfig.dummyModels ? DummyCrops() : _NotConnected()),
         leaf = leaf ?? (AppConfig.dummyModels ? DummyLeafDoctor() : _NotConnected());
 
   final AuthService auth;
   final PaymentService payments;
   final DeviceService device;
+  final DeviceSetup setup;
   final CropService crops;
   final LeafDoctorClassifier leaf;
 }
@@ -75,7 +106,7 @@ class _NotConnected implements AuthService, PaymentService, CropService, LeafDoc
 
 class _OfflineDevice extends DeviceService {
   @override
-  Reading get reading => const Reading(moisture: 0, ph: 0, soilTemp: 0, airTemp: 0, humidity: 0, fault: true);
+  Reading get reading => const Reading(moisture: double.nan, ph: double.nan, soilTemp: double.nan, airTemp: double.nan, humidity: double.nan);
   @override
   bool get online => false;
   @override
@@ -85,11 +116,11 @@ class _OfflineDevice extends DeviceService {
   @override
   double get startMoisture => 0;
   @override
-  void waterNow({int minutes = 10}) {}
+  Future<CommandResult> waterNow({int minutes = 10}) async => CommandResult.noAnswer;
   @override
-  void stop() {}
+  Future<CommandResult> stop() async => CommandResult.noAnswer;
   @override
-  void setAuto(bool on) {}
+  Future<CommandResult> setAuto(bool on) async => CommandResult.noAnswer;
   @override
-  void setTarget(int min, int max) {}
+  Future<CommandResult> setTarget(int min, int max) async => CommandResult.noAnswer;
 }

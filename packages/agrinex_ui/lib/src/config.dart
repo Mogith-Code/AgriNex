@@ -27,6 +27,13 @@ class AppConfig {
   /// Trained crop and Leaf Doctor models.
   static const bool dummyModels = bool.fromEnvironment('DUMMY_MODELS', defaultValue: useDummy);
 
+  /// Address of the Realtime Database, or of the local simulator (http://localhost:8200).
+  static const String rtdbUrl = String.fromEnvironment('RTDB_URL');
+  static const String deviceId = String.fromEnvironment('DEVICE_ID', defaultValue: 'AGX-2041');
+
+  /// The device's own address while the phone is on the device's setup Wi-Fi.
+  static const String deviceSetupUrl = String.fromEnvironment('DEVICE_SETUP_URL', defaultValue: 'http://192.168.4.1');
+
   static const String apiBaseUrl =
       String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
 }
