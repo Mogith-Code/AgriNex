@@ -25,6 +25,9 @@ See `.env.example`. They are environment variables.
 | `DUMMY_AUTH` | `true` = no sign-in check, for development. Refused on Cloud Run |
 | `X-Dev-User`, `X-Dev-Role` | Not settings but request headers. With `DUMMY_AUTH` they choose who is calling. Ignored with real sign-in |
 | `FIREBASE_PROJECT_ID` | Needed when `DUMMY_AUTH` is not `true` |
+| `STORE` | `memory` (default with `DUMMY_AUTH`) or `firestore` (always with real sign-in) |
+| `STORAGE_BUCKET` | Cloud Storage bucket for leaf photos and certificates. Without it, sending a photo answers 501 |
+| `RTDB_URL` | Address of the Realtime Database. The backend writes there who owns a device |
 | `MODEL_SOURCE` | `rules` (now) or `trained` (needs the files in `MODEL_DIR` and `requirements-ml.txt`) |
 | `SEED` | `true` = start with the sample people in `seed/demo.json` (default, only with `DUMMY_AUTH`) |
 | `PAYHERE_MERCHANT_ID`, `PAYHERE_MERCHANT_SECRET` | From the PayHere account. Always both. Keep the secret in `.env` or the cloud settings, never in Git |
@@ -33,6 +36,21 @@ See `.env.example`. They are environment variables.
 | `PUBLIC_URL` | The `https://` address of this service. PayHere sends the result there, so it cannot be `localhost` |
 | `PUSH` | `true` = send push messages with Firebase Cloud Messaging |
 | `ALLOWED_ORIGINS` | Web addresses that may call the API |
+
+## Where records are kept
+
+`app/db.py` has two stores with the same calls. `Memory` is for development and forgets everything when the backend stops. `Cloud` is Firestore. Changes that belong together (a booking and its free time, a payment and the plan) are saved as one step, so two people cannot get the same time and a payment message that comes twice counts once.
+
+| Collection | Holds |
+|---|---|
+| `users` | Farmers, with their field, device and plan |
+| `officers`, `admins` | Soil officers and admin names |
+| `bookings`, `soilReports` | Visits and their reports |
+| `payments`, `system/receipts` | Payments and the last receipt number |
+| `notifications/{uid}/items`, `pushTokens` | Messages and the phones for push |
+| `scans`, `cropRules`, `alerts`, `auditLog` | Expert review, changed crop rules, broadcasts and admin actions |
+
+This differs from section 9 of the brief: a farmer has one field for now, so there are no `fields` and `devices` collections. Crop advice and rotation plans are kept on the phone, not in Firestore.
 
 ## Crop rules
 
@@ -53,7 +71,7 @@ cd backend; .venv/Scripts/python -m pytest -q
 
 ## Expert review
 
-`/v1/scans` takes leaf photos from farmers, `/v1/admin/scans` is for admins. Photos must be JPEG, up to 2 MB. The store in `app/scans.py` keeps the last 200 in memory, only with `DUMMY_AUTH`. Without it the calls answer "not connected yet" (501) until the Firestore store is added.
+`/v1/scans` takes leaf photos from farmers, `/v1/admin/scans` is for admins. Photos must be JPEG, up to 2 MB. The record is in `scans` and the photo in `leaves/{uid}/{id}.jpg`.
 
 ## Payments
 
@@ -63,7 +81,7 @@ cd backend; .venv/Scripts/python -m pytest -q
 
 With `DUMMY_AUTH` and no PayHere keys, a test page replaces PayHere. It sends the same signed message.
 
-Plans, payments and notifications are kept in memory and are forgotten when the backend stops. Without `DUMMY_AUTH` these calls answer 501 until the Firestore store is added.
+Without PayHere keys and with real sign-in, starting a payment answers 501.
 
 ## Soil officers and visits
 
@@ -79,6 +97,5 @@ All `/v1/admin` calls need the `admin` role. Each change is written to the audit
 
 ## Not here yet
 
-- The Firestore store. People, bookings, reports, rules and the audit log are in memory and are lost when the backend stops.
 - Sending a broadcast at a later time. It needs a scheduler.
 - `MODEL_SOURCE=trained` in Docker: build with `--build-arg ML=1` and give the model folder with `MODEL_DIR`.

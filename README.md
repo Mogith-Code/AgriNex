@@ -7,8 +7,8 @@ Smart crop advice, watering and leaf checks for farmers in Sri Lanka. The full b
 | `app` | Phone app for farmers and soil officers (Flutter, Android and iPhone) |
 | `admin` | Admin panel (Flutter Web) |
 | `packages/agrinex_ui` | Colours, text styles, icons, logo and the dummy/real switches, shared by both apps |
-| `firebase` | Security rules and indexes |
-| `tool` | Device simulator, test runner for the browser and the Figma design check |
+| `firebase` | Security rules and their tests, see [firebase/README.md](firebase/README.md) |
+| `tool` | Device simulator, sample people for Firebase, icons, test runner for the browser and the Figma design check |
 | `docs` | [Test log](docs/TEST-LOG.md) |
 | `firmware` | ESP32 field device, see [firmware/README.md](firmware/README.md) |
 | `backend` | FastAPI service, see [backend/README.md](backend/README.md) |
@@ -35,6 +35,16 @@ Demo sign-in, always with the code `123456`:
 
 The app remembers who is signed in, the profile, the plan and the payments on the phone.
 Demo payment: Card works, Mobile wallet fails, so both result screens can be shown.
+
+## Android demo app
+
+```powershell
+cd app; flutter build apk --debug --target-platform android-arm64,android-arm
+```
+
+The file is `app/build/app/outputs/flutter-apk/app-debug.apk`. Copy it to a phone and open it. The phone asks once to allow apps from this source. The demo works without internet.
+
+This is a test build: bigger and a little slower than a store app. The normal `flutter build apk --release` stops on the current build PC, because Windows (Application Control) blocks Flutter's `gen_snapshot.exe`. It should work on a PC without that block. A store app also needs your own signing key.
 
 ## Dummy or real
 
@@ -97,7 +107,7 @@ cd app; flutter run --dart-define=DUMMY_CAMERA=false --dart-define=DUMMY_EXPERT=
 cd admin; flutter run -d chrome --dart-define=DUMMY_EXPERT=false
 ```
 
-Without a trained model the app never names a disease on a real photo. It offers an expert. The sample photos still show the fixed demo results. For now the backend keeps photos in memory and forgets them when it stops.
+Without a trained model the app never names a disease on a real photo. It offers an expert. The sample photos still show the fixed demo results. With `DUMMY_AUTH` the backend keeps photos in memory and forgets them when it stops.
 
 ## Payments and notifications
 
@@ -136,7 +146,10 @@ The backend starts with a few sample people from `seed/demo.json`. The admin pan
 flutter run --dart-define=DUMMY_AUTH=false --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
 ```
 
-The backend then needs `FIREBASE_PROJECT_ID` and no `DUMMY_AUTH`. All saved records (payments, notifications, expert review, bookings and admin) answer "not connected yet" in this mode until the Firestore store is written.
+4. Follow [firebase/README.md](firebase/README.md) to put the security rules, the first admin and the sample people in the project.
+5. Start the backend with `FIREBASE_PROJECT_ID` and without `DUMMY_AUTH`. It then keeps everything in Firestore. `STORAGE_BUCKET` is needed for photos.
+
+The admin panel's own sign-in with email still has to be connected to Firebase.
 
 ## Tests
 

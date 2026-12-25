@@ -1,5 +1,59 @@
 # Test log
 
+## Phase 7 – Ready for the demo (26 December 2026)
+
+| Check | Result |
+|---|---|
+| `flutter analyze` on app and admin | No issues |
+| App tests | 367 passed (5 new) |
+| Admin tests | 68 passed |
+| Backend tests, records in memory | 142 passed |
+| Backend tests on the Firebase emulators (Firestore and sign-in) | 84 passed, 1 skipped |
+| Security rules in the Firebase emulators | 32 passed |
+| Firmware rules and device simulator | 23 passed |
+| Text compared with Figma | 2,579 of 2,670 texts match, same as before |
+| Android app (test build) | Builds, and runs on a Pixel 9 emulator with Android 15 |
+
+Tried by hand on the Android emulator: sign-in, home, live monitoring, water now, crop advice, leaf scan with result, sign-out, soil officer home, closing and opening again, and starting in flight mode.
+
+Problems found on Android and fixed:
+
+- The keyboard hid the main button. It now stays above the keyboard.
+- The greeting was cut on phones narrower than the design. Long titles now get smaller.
+- Back on a tab closed the app. It now goes to Home first.
+- The app still had Flutter's own icon. It now has the AgriNex logo.
+
+### New in this phase
+
+- All backend records can be kept in Firestore, photos in Cloud Storage. Memory is only used for development.
+- Stricter security rules: only the backend writes.
+- A script for the sample people and the first admin.
+- "No internet" (F67) shows on the home screen when nothing could be read, with a working "Try again". A soil officer who starts without internet can try again too.
+- The field name, greeting and time are the farmer's own in live mode.
+
+### What is real and what is sample
+
+| Real | Sample or simulated |
+|---|---|
+| All screens, navigation and checks | The demo app: every person, reading, payment and alert |
+| Backend, database code and security rules, tested in emulators | Crop advice from rules, leaf results for 3 sample photos (both tagged "Demo result") |
+| Watering rules on the device | Device readings, from the simulator |
+
+### Not tested yet
+
+- A real Firebase project, real SMS, real push messages and the PayHere sandbox. They need the team's accounts.
+- Cloud Storage and the device owner in the Realtime Database were tested with stand-ins only.
+- A real Android phone. Only the emulator was used.
+- A release build. Windows blocks Flutter's `gen_snapshot.exe` on this PC.
+- An iPhone. That needs a Mac.
+- Real ESP32 hardware, and the latest sketch in Wokwi.
+
+### Still open
+
+- The admin panel's sign-in with email needs Firebase.
+- Broadcasts at a later time need a scheduler.
+- The booking fee is shown but not collected.
+
 ## Phase 6 – Soil officer and admin panel (26 December 2026)
 
 | Check | Result |

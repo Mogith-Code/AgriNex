@@ -3890,6 +3890,7 @@
             "type": "string",
             "maxLength": 40,
             "minLength": 1,
+            "pattern": "^[^/]+$",
             "title": "Crop"
           },
           "family": {
