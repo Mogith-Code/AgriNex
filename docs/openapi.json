@@ -206,10 +206,424 @@
           }
         }
       }
+    },
+    "/v1/scans": {
+      "get": {
+        "tags": [
+          "Leaf Doctor expert"
+        ],
+        "summary": "My Scans",
+        "operationId": "my_scans_v1_scans_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Scan"
+                  },
+                  "type": "array",
+                  "title": "Response My Scans V1 Scans Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Leaf Doctor expert"
+        ],
+        "summary": "Ask Expert",
+        "operationId": "ask_expert_v1_scans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskExpert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scans/{id}/photo": {
+      "get": {
+        "tags": [
+          "Leaf Doctor expert"
+        ],
+        "summary": "Photo",
+        "operationId": "photo_v1_scans__id__photo_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scans/{id}/follow-up": {
+      "post": {
+        "tags": [
+          "Leaf Doctor expert"
+        ],
+        "summary": "Follow Up",
+        "operationId": "follow_up_v1_scans__id__follow_up_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUp"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/scans": {
+      "get": {
+        "tags": [
+          "Leaf Doctor expert"
+        ],
+        "summary": "Waiting",
+        "description": "Scans that wait for an answer, oldest first.",
+        "operationId": "waiting_v1_admin_scans_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminScan"
+                  },
+                  "type": "array",
+                  "title": "Response Waiting V1 Admin Scans Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/scans/{id}/answer": {
+      "post": {
+        "tags": [
+          "Leaf Doctor expert"
+        ],
+        "summary": "Answer",
+        "operationId": "answer_v1_admin_scans__id__answer_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminScan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdminScan": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "expert",
+              "watching"
+            ],
+            "title": "Status"
+          },
+          "disease": {
+            "type": "string",
+            "title": "Disease"
+          },
+          "confidence": {
+            "type": "integer",
+            "title": "Confidence"
+          },
+          "second": {
+            "type": "string",
+            "title": "Second"
+          },
+          "secondConfidence": {
+            "type": "integer",
+            "title": "Secondconfidence"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "fieldName": {
+            "type": "string",
+            "title": "Fieldname"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "expertAnswer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Expert"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "farmerName": {
+            "type": "string",
+            "title": "Farmername"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "disease",
+          "confidence",
+          "second",
+          "secondConfidence",
+          "source",
+          "fieldName",
+          "question",
+          "createdAt",
+          "farmerName",
+          "district"
+        ],
+        "title": "AdminScan"
+      },
+      "Answer": {
+        "properties": {
+          "disease": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Disease"
+          },
+          "advice": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Advice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disease",
+          "advice"
+        ],
+        "title": "Answer"
+      },
+      "AskExpert": {
+        "properties": {
+          "photo": {
+            "type": "string",
+            "maxLength": 2666670,
+            "title": "Photo",
+            "description": "JPEG, base64"
+          },
+          "disease": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Disease",
+            "description": "First guess, empty when there is no model"
+          },
+          "confidence": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "second": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Second",
+            "default": ""
+          },
+          "secondConfidence": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Secondconfidence",
+            "default": 0
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "trained",
+              "demo"
+            ],
+            "title": "Source"
+          },
+          "fieldName": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Fieldname",
+            "default": ""
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Question",
+            "default": ""
+          },
+          "farmerName": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Farmername",
+            "default": ""
+          },
+          "district": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "District",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "photo",
+          "disease",
+          "confidence",
+          "source"
+        ],
+        "title": "AskExpert"
+      },
       "Crop": {
         "properties": {
           "crop": {
@@ -454,6 +868,30 @@
         ],
         "title": "Dose"
       },
+      "Expert": {
+        "properties": {
+          "disease": {
+            "type": "string",
+            "title": "Disease"
+          },
+          "advice": {
+            "type": "string",
+            "title": "Advice"
+          },
+          "answeredAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Answeredat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "disease",
+          "advice",
+          "answeredAt"
+        ],
+        "title": "Expert"
+      },
       "Fertilizer": {
         "properties": {
           "crop": {
@@ -605,6 +1043,22 @@
           "crop"
         ],
         "title": "FertilizerRequest"
+      },
+      "FollowUp": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "FollowUp"
       },
       "HTTPValidationError": {
         "properties": {
@@ -779,6 +1233,79 @@
         "type": "object",
         "title": "Readings",
         "description": "Live device values. Leave out a sensor that has no reading."
+      },
+      "Scan": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "expert",
+              "watching"
+            ],
+            "title": "Status"
+          },
+          "disease": {
+            "type": "string",
+            "title": "Disease"
+          },
+          "confidence": {
+            "type": "integer",
+            "title": "Confidence"
+          },
+          "second": {
+            "type": "string",
+            "title": "Second"
+          },
+          "secondConfidence": {
+            "type": "integer",
+            "title": "Secondconfidence"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "fieldName": {
+            "type": "string",
+            "title": "Fieldname"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "expertAnswer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Expert"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "disease",
+          "confidence",
+          "second",
+          "secondConfidence",
+          "source",
+          "fieldName",
+          "question",
+          "createdAt"
+        ],
+        "title": "Scan"
       },
       "SoilReport": {
         "properties": {

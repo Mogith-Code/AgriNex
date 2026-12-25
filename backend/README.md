@@ -23,6 +23,7 @@ See `.env.example`. They are environment variables.
 | Name | Meaning |
 |---|---|
 | `DUMMY_AUTH` | `true` = no sign-in check, for development. Refused on Cloud Run |
+| `X-Dev-User`, `X-Dev-Role` | Not settings but request headers. With `DUMMY_AUTH` they choose who is calling. Ignored with real sign-in |
 | `FIREBASE_PROJECT_ID` | Needed when `DUMMY_AUTH` is not `true` |
 | `MODEL_SOURCE` | `rules` (now) or `trained` (needs the files in `MODEL_DIR` and `requirements-ml.txt`) |
 | `ALLOWED_ORIGINS` | Web addresses that may call the API |
@@ -43,6 +44,10 @@ How it ranks:
 ```powershell
 cd backend; .venv/Scripts/python -m pytest -q
 ```
+
+## Expert review
+
+`/v1/scans` takes leaf photos from farmers, `/v1/admin/scans` is for admins. Photos must be JPEG, up to 2 MB. The store in `app/scans.py` keeps the last 200 in memory, only with `DUMMY_AUTH`. Without it the calls answer "not connected yet" (501) until the Firestore store is added.
 
 ## Not here yet
 

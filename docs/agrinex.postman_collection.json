@@ -154,6 +154,152 @@
         },
         "description": "Rain for the next 7 days."
       }
+    },
+    {
+      "name": "My Scans",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Ask Expert",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"photo\": \"<JPEG as base64>\",\n  \"disease\": \"Potato Early Blight\",\n  \"confidence\": 54,\n  \"second\": \"Potato Late Blight\",\n  \"secondConfidence\": 39,\n  \"source\": \"demo\",\n  \"fieldName\": \"Field 1\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Photo",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans/{id}/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans",
+            "{id}",
+            "photo"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Follow Up",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans/{id}/follow-up",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans",
+            "{id}",
+            "follow-up"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"question\": \"Can I still harvest?\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Waiting",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/scans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "scans"
+          ],
+          "query": []
+        },
+        "description": "Scans that wait for an answer, oldest first."
+      }
+    },
+    {
+      "name": "Answer",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/scans/{id}/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "scans",
+            "{id}",
+            "answer"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"disease\": \"Potato Early Blight\",\n  \"advice\": \"Remove the leaves with spots.\"\n}"
+        }
+      }
     }
   ]
 }

@@ -13,6 +13,9 @@ BODIES = {
     "/v1/recommend/crop": {"fieldId": "field-1", "season": "Maha", "lastCrop": "Potato", "readings": {"moisture": 42, "ph": 6.4, "soilTemp": 21, "airTemp": 24, "humidity": 78}, "soilReport": {"N": 18, "P": 24, "K": 110, "pH": 6.4, "EC": 0.8}},
     "/v1/recommend/fertilizer": {"crop": "Beans", "N": 18, "P": 24, "K": 110, "moisture": 42},
     "/v1/watering/advice": {"crop": "Potato", "moisture": 38},
+    "/v1/scans": {"photo": "<JPEG as base64>", "disease": "Potato Early Blight", "confidence": 54, "second": "Potato Late Blight", "secondConfidence": 39, "source": "demo", "fieldName": "Field 1"},
+    "/v1/scans/{id}/follow-up": {"question": "Can I still harvest?"},
+    "/v1/admin/scans/{id}/answer": {"disease": "Potato Early Blight", "advice": "Remove the leaves with spots."},
 }
 QUERY = {"/v1/weather": [{"key": "lat", "value": "6.95"}, {"key": "lng", "value": "80.79"}]}
 
@@ -23,7 +26,7 @@ for path, methods in spec["paths"].items():
         query = QUERY.get(path, [])
         url = {"raw": "{{baseUrl}}" + path + ("?" + "&".join(f"{q['key']}={q['value']}" for q in query) if query else ""), "host": ["{{baseUrl}}"], "path": path.strip("/").split("/"), "query": query}
         request = {"method": method.upper(), "url": url, "description": info.get("description", "")}
-        if path in BODIES:
+        if path in BODIES and method == "post":
             request |= {"header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": json.dumps(BODIES[path], indent=2)}}
         items.append({"name": info["summary"], "request": request})
 collection = {

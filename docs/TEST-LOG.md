@@ -1,5 +1,36 @@
 # Test log
 
+## Phase 4 – Leaf Doctor (25 December 2026)
+
+| Check | Result |
+|---|---|
+| App tests | 318 passed (12 for photos, model results, QR codes and experts, 1 for the device) |
+| Admin tests | 47 passed (1 for real expert review) |
+| Backend tests | 60 passed, 4 skipped (same reason as Phase 3) |
+| Watering rule and simulator tests | 23 passed (2 for "less water") |
+| Text compared with Figma | 2,579 of 2,670, the same as before |
+| Own photo → photo check → "not sure" → expert → admin answer → app | Works in the browser with the backend |
+| Camera | Works with the test camera of Chrome: live picture, take photo, check photo |
+| Camera blocked | A clear message, and the gallery still works |
+| "Reduce watering" on the disease screen | The simulated device lowered its limits for 2 days |
+
+What is real: camera, gallery, photo check, sending to an expert, the admin's answer, and less watering on the device. What is not: there is no trained model. Sample photos give fixed demo results. On a real photo the app says it cannot name the disease yet.
+
+### Not tested yet
+
+- A real phone: camera, flash, QR scanner, and the Android and iPhone builds. The Android tools on this PC are not complete, and iPhone needs a Mac.
+- Loading a real model file. Only the steps around it were tested (photo to input, scores to result, labels).
+- The training script `ml/leaf/train_leaf.py`. TensorFlow is not installed here. Only reading the folders, labels and splitting were tested. Run it with `--sample` in Colab first.
+- Changed firmware on Wokwi or a real ESP32. The watering rules were tested, but `sketch.ino` was not compiled again.
+
+### Good to know
+
+- The backend keeps expert photos in memory and forgets them when it stops. Firestore and Cloud Storage come later. Farmer name and district come from the app until then.
+- The app looks for answers every 10 seconds while it is open. Push messages come in Phase 5.
+- The photo check limits (dark, bright, blurry, no leaf) are first estimates. Tune them with real field photos.
+- "Less water" lowers both moisture limits by 10 points. This number is ours. An agriculture officer should check it.
+- The trained model cannot measure how bad a disease is or where it is. "Moderate" and the marked area show only on the sample photos.
+
 ## Phase 3 – Right Crop (25 December 2026)
 
 | Check | Result |

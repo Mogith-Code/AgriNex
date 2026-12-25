@@ -39,13 +39,15 @@ Demo payment: Card works, Mobile wallet fails, so both result screens can be sho
 | `DUMMY_PAYMENTS` | PayHere |
 | `DUMMY_DATA` | Database records |
 | `DUMMY_DEVICE` | Field device readings and pump |
-| `DUMMY_MODELS` | Crop advice and Leaf Doctor |
+| `DUMMY_MODELS` | Crop advice and Leaf Doctor (or only one: `DUMMY_CROPS`, `DUMMY_LEAF`) |
+| `DUMMY_CAMERA` | Phone camera, gallery and QR scanner. `true` = sample leaf photos |
+| `DUMMY_EXPERT` | "Ask an expert" in the app and Leaf Doctor Review in the admin panel |
 
 ```powershell
 flutter run --dart-define=DUMMY_AUTH=false
 ```
 
-The field device and crop advice are connected so far. Any other switch set to `false` shows a "not connected" message, never made-up data.
+The field device, crop advice, camera and expert review are connected so far. `DUMMY_LEAF=false` needs the trained model files. Any other switch set to `false` shows a "not connected" message, never made-up data.
 
 ## Live device without hardware
 
@@ -72,6 +74,19 @@ flutter run -d chrome --dart-define=DUMMY_CROPS=false
 ```
 
 On an Android emulator add `--dart-define=API_BASE_URL=http://10.0.2.2:8000`.
+
+## Real camera and expert review
+
+Start the backend with `python tool/run_api.py`. Then start the app and the admin panel:
+
+```powershell
+cd app; flutter run --dart-define=DUMMY_CAMERA=false --dart-define=DUMMY_EXPERT=false
+```
+```powershell
+cd admin; flutter run -d chrome --dart-define=DUMMY_EXPERT=false
+```
+
+Without a trained model the app never names a disease on a real photo. It offers an expert. The sample photos still show the fixed demo results. For now the backend keeps photos in memory and forgets them when it stops.
 
 ## Tests
 
