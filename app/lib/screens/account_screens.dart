@@ -11,7 +11,7 @@ import 'setup_screens.dart' show addDevice, errorText;
 
 /// F57–F70: notifications, profile, plan, payments, help and empty states.
 final Map<String, WidgetBuilder> accountScreens = {
-  'F57': _notifications,
+  'F57': noticesScreen,
   'F58': _profile,
   'F59': _fields,
   'F60': (_) => _MyPlan(),
@@ -37,7 +37,8 @@ class UnreadDot extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(label: 'Unread', child: Container(width: 10, height: 10, margin: const EdgeInsets.only(top: 6), decoration: const BoxDecoration(color: C.teal, shape: BoxShape.circle)));
 }
 
-Widget _notifications(BuildContext context) {
+/// F57, and O05 for a real soil officer.
+Widget noticesScreen(BuildContext context) {
   final today = app.now();
   AppRow row(Notice n) {
     final (icon, tone) = switch (n.type) {
@@ -48,16 +49,18 @@ Widget _notifications(BuildContext context) {
       NoticeType.expert => (Ic.user, Tile.teal),
       NoticeType.report => (Ic.report, Tile.green),
       NoticeType.payment => (Ic.money, Tile.green),
+      NoticeType.booking => (Ic.calendar, Tile.teal),
+      NoticeType.alert => (Ic.bell, Tile.warn),
     };
     final time = sameDay(n.at, today) ? clockTime(n.at) : sameDay(n.at, today.subtract(const Duration(days: 1))) ? 'Yesterday' : dayName(n.at);
-    return AppRow(icon: icon, tile: tone, title: n.title, titleStyle: n.read ? T.body : T.headline, subtitle: '$time · ${n.detail}', chevron: false, top: true, trailing: n.read ? null : const UnreadDot(), onTap: () => open(context, app.openNotice(n)));
+    return AppRow(icon: icon, tile: tone, title: n.title, titleStyle: n.read ? T.body : T.headline, subtitle: '$time · ${n.detail}', chevron: false, top: true, trailing: n.read ? null : const UnreadDot(), onTap: () => n.type == NoticeType.alert ? app.readNotices(n) : open(context, app.openNotice(n)));
   }
 
   final now = [for (final n in app.notices) if (sameDay(n.at, today)) n], old = [for (final n in app.notices) if (!sameDay(n.at, today)) n];
   return AppScreen(
     nav: NavBar(title: 'Notifications', side: 156, right: app.notices.any((n) => !n.read) ? TextAction('Mark all as read', onTap: app.readNotices) : null),
     children: [
-      if (app.notices.isEmpty) Text('No notifications yet. Watering, soil and disease alerts will show here.', style: T.body.ink2),
+      if (app.notices.isEmpty) Text(app.role == Role.officer ? 'No notifications yet. New requests will show here.' : 'No notifications yet. Watering, soil and disease alerts will show here.', style: T.body.ink2),
       if (now.isNotEmpty) Group(header: 'Today', children: [for (final n in now) row(n)]),
       if (now.isNotEmpty && old.isNotEmpty) gap(24),
       if (old.isNotEmpty) Group(header: 'Earlier', children: [for (final n in old) row(n)]),

@@ -11,6 +11,7 @@ import '../services/dummy_services.dart';
 import '../services/models.dart';
 import 'crop_screens.dart' show num1;
 import 'home_screens.dart' show lastSeenText;
+import 'live_parts.dart';
 
 /// F01–F18: splash, onboarding, sign-in, profile, plan, payment and device link.
 final Map<String, WidgetBuilder> setupScreens = {
@@ -354,6 +355,13 @@ class _SignInState extends State<SignIn> {
       final role = await app.services.auth.verify(_phone, _code);
       if (!mounted) return;
       if (role == null) return setState(() => _codeError = 'Wrong code, try again');
+      if (app.liveVisits && (widget.officer || role == Role.officer)) {
+        app.phone = _phone;
+        final to = await app.enterOfficer(_phone);
+        if (!mounted) return;
+        if (to == null) return setState(() => _phoneError = 'This number is not an approved soil officer');
+        return reset(context, to);
+      }
       if (widget.officer && role != Role.officer) return setState(() => _phoneError = 'This number is not an approved soil officer');
       app.phone = _phone;
       _entered(context, role);
@@ -408,6 +416,7 @@ Widget _profile(BuildContext context) => AppScreen(
           if (app.name.trim().isEmpty) return toast(context, 'Please enter your name');
           if (app.landAcres <= 0 || app.landAcres > 1000) return toast(context, 'Please enter your land size in acres');
           app.update(() {});
+          app.syncProfile();
           // From "Edit" on the profile there is no setup to continue.
           app.settingUp || !app.signedIn ? open(context, 'F10') : goBack(context);
         }),
@@ -813,7 +822,7 @@ Widget _nameField(BuildContext context) => AppScreen(
       nav: const NavBar(title: 'Name your field'),
       steps: const StepBar(3),
       pinned: [
-        Button('Save field', onTap: () {
+        ActionButton('Save field', run: () async {
           if (app.fieldName.trim().isEmpty) return toast(context, 'Please enter a field name');
           if (app.addingField) {
             // One field for now. A list of fields needs the database.
@@ -821,12 +830,13 @@ Widget _nameField(BuildContext context) => AppScreen(
             toast(context, 'More fields can be saved when the database is connected');
             return goBack(context);
           }
+          await app.linkDevice();
           app.update(() {
             app.hasDevice = true;
             app.settingUp = false;
             app.useReport = false;
           });
-          open(context, 'F18');
+          if (context.mounted) open(context, 'F18');
         }),
       ],
       children: [

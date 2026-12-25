@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import '../kit/kit.dart';
+import '../services/account.dart';
 import '../services/app_state.dart';
 import '../services/dummy_data.dart';
+import '../services/http_visits.dart' show dayKey, visitDays;
 import '../services/models.dart';
 import 'home_screens.dart' show lastSeenText;
 import 'analysing.dart';
-import 'setup_screens.dart' show cropNames;
+import 'live_parts.dart';
+import 'setup_screens.dart' show cropNames, errorText;
 
 /// F29–F45: Right Crop, soil reports, rotation plans and officer booking.
 final Map<String, WidgetBuilder> cropScreens = {
@@ -22,8 +25,8 @@ final Map<String, WidgetBuilder> cropScreens = {
   'F39': _plans,
   'F40': _soilTest,
   'F41': (_) => _Officers(),
-  'F42': _book,
-  'F43': _booked,
+  'F42': (_) => LiveRefresh(child: _Book()),
+  'F43': (_) => LiveRefresh(child: Builder(builder: _booked)),
   'F44': _hordi,
   'F45': _received,
 };
@@ -111,6 +114,9 @@ class _MethodState extends State<_Method> {
 /// Soil values typed by a farmer (F31) or an officer (O08), with range checks.
 class SoilForm {
   SoilForm(SoilReport r) : values = {'n': num1(r.n), 'p': num1(r.p), 'k': num1(r.k), 'ph': num1(r.ph), 'ec': num1(r.ec), 'date': r.date, 'lab': r.lab};
+
+  /// For a soil officer: nothing is filled in, so no sample value can be sent by mistake.
+  SoilForm.empty(DateTime day) : values = {for (final k in _limits.keys) k: '', 'date': mediumDate(day), 'lab': 'Soil officer'};
   final Map<String, String> values;
   Map<String, String> errors = {};
   static const _limits = {'n': (0, 1000), 'p': (0, 1000), 'k': (0, 2000), 'ph': (3, 10), 'ec': (0, 20)};
@@ -609,6 +615,17 @@ Widget _soilTest(BuildContext context) => AppScreen(nav: const NavBar(title: 'Ge
           Button('See how it works', kind: Btn.secondary, onTap: () => open(context, 'F44')),
         ]),
       ),
+      // Not in Figma: the way back to a visit that was booked.
+      if (app.myVisits.isNotEmpty) ...[
+        gap(24),
+        Group(header: 'Your visits', children: [
+          for (final v in app.myVisits.take(5))
+            AppRow(icon: Ic.calendar, tile: Tile.teal, title: v.officer, titleStyle: T.headline, subtitle: '${v.date}, ${v.time} · ${_visitWord(v.status)}', onTap: () {
+              app.openVisit = v;
+              open(context, 'F43');
+            }),
+        ]),
+      ],
     ]);
 
 class _Officers extends StatefulWidget {
@@ -620,20 +637,44 @@ class _Officers extends StatefulWidget {
 class _OfficersState extends State<_Officers> {
   String _q = '';
   String? _area;
+  bool _loading = app.liveVisits;
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_loading) WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = '';
+    });
+    try {
+      await app.loadOfficers();
+    } catch (e) {
+      _error = errorText(e);
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_loading) return const AppScreen(nav: NavBar(title: 'Soil officers'), center: true, children: [Center(child: CircularProgressIndicator(color: C.forest))]);
+    if (_error.isNotEmpty) return AppScreen(nav: const NavBar(title: 'Soil officers'), center: true, children: [Hero2(Ic.wifiOff, 'Could not load the officers', tone: Tone.warn, text: _error), gap(24), Button('Try again', onTap: _load)]);
     final list = app.officers.where((o) => o.name.toLowerCase().contains(_q.toLowerCase()) && (_area == null || o.area == _area)).toList();
     Future<void> filter() async {
-      final a = await pick(context, 'Area', ['All areas', ...app.officers.map((o) => o.area)]);
+      final a = await pick(context, 'Area', ['All areas', ...{for (final o in app.officers) o.area}]);
       if (a != null) setState(() => _area = a == 'All areas' ? null : a);
     }
 
     return AppScreen(nav: const NavBar(title: 'Soil officers'), children: [
       Row(children: [Expanded(child: SearchBox('Search officer', onChanged: (v) => setState(() => _q = v))), hgap(8), IconAction(Ic.filter, 'Filters', onTap: filter)]),
       gap(12),
-      Align(alignment: Alignment.centerLeft, child: Pill(_area ?? 'Nuwara Eliya', icon: Ic.pin, onTap: filter)),
+      Align(alignment: Alignment.centerLeft, child: Pill(_area ?? (app.liveVisits ? 'All areas' : 'Nuwara Eliya'), icon: Ic.pin, onTap: filter)),
       gap(12),
-      Text(list.isEmpty ? 'No officers found. Try another name or area.' : '${list.length} ${list.length == 1 ? 'officer' : 'officers'} available near you', style: T.foot.ink2),
+      Text(list.isEmpty ? 'No officers found. Try another name or area.' : '${list.length} ${list.length == 1 ? 'officer' : 'officers'} available${app.liveVisits ? '' : ' near you'}', style: T.foot.ink2),
       gap(12),
       for (var i = 0; i < list.length; i++) ...[if (i > 0) gap(12), _OfficerCard(list[i])],
     ]);
@@ -647,7 +688,7 @@ class _OfficerCard extends StatelessWidget {
   Widget build(BuildContext context) => AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Avatar(src: o.photo, size: 56),
+            Avatar(src: o.photo, name: o.name, size: 56),
             hgap(12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -673,6 +714,13 @@ class _OfficerCard extends StatelessWidget {
             Tap(
               onTap: () {
                 app.officer = o;
+                app.openVisit = null;
+                if (app.liveVisits) {
+                  final free = _days(o).where((d) => _times(o, d).isNotEmpty).firstOrNull;
+                  if (free == null) return toast(context, 'This officer has no free time in the next 30 days');
+                  app.visitDay = free;
+                  app.visitTime = _times(o, free).first;
+                }
                 open(context, 'F42');
               },
               child: Container(height: 44, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 24), decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(12)), child: Text('Book', style: T.headline)),
@@ -684,69 +732,106 @@ class _OfficerCard extends StatelessWidget {
 
 Officer _officer() => app.officer ?? DummyData.officers.first;
 
-Widget _book(BuildContext context) {
-  final o = _officer();
-  Widget choice(Widget child, bool on, double h, VoidCallback tap) => Expanded(
-      child: Tap(onTap: tap, child: Container(height: h, alignment: Alignment.center, decoration: BoxDecoration(color: on ? C.forest : C.white, borderRadius: BorderRadius.circular(12), border: on ? null : Border.all(color: C.line)), child: child)));
-  return AppScreen(
-    nav: NavBar(title: 'Book ${o.name.split(' ').first}'),
-    pinned: [Button('Confirm booking', onTap: () => open(context, 'F43'))],
-    children: [
-      AppCard(
-        child: Row(children: [
-          Avatar(src: o.photo, size: 56),
-          hgap(12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(o.name, style: T.title3), Row(children: [Text('Soil officer · ', style: T.sub.ink2), const AppIcon(Ic.star, size: 14, color: C.warn, filled: true), Text(' ${o.rating} rating', style: T.sub.ink2)])])),
-        ]),
-      ),
-      _label('Choose date', top: 24),
-      Row(
-        children: spaced([
-          for (final d in ['Sat 24', 'Sun 25', 'Mon 26', 'Tue 27'])
-            choice(
-              Column(mainAxisSize: MainAxisSize.min, children: [Text(d.split(' ').first, style: T.caption.c(d == app.visitDay ? C.white : C.ink)), Text(d.split(' ').last, style: T.title3.c(d == app.visitDay ? C.white : C.ink))]),
-              d == app.visitDay,
-              64,
-              () => app.update(() => app.visitDay = d),
-            ),
-        ], 8),
-      ),
-      _label('Choose time', top: 24),
-      Row(
-        children: spaced([
-          for (final t in ['9:00 AM', '11:00 AM', '2:00 PM']) choice(Text(t, style: T.sub.c(t == app.visitTime ? C.white : C.ink)), t == app.visitTime, 44, () => app.update(() => app.visitTime = t)),
-        ], 8),
-      ),
-      _label('Field location', top: 24),
-      const MapTile(height: 120, label: 'Field 1 · Nuwara Eliya'),
-      gap(24),
-      const Field('Notes for the officer', value: 'Potato was harvested last week'),
-      gap(24),
-      Group(header: 'Fees', children: [KV('Visit', money(o.fee)), KV('Booking', money(bookingFee)), TotalKV('Total', money(o.fee + bookingFee))]),
-    ],
-  );
+/// The sample shows the 4 days of the design. Real bookings: 2 to 30 days from today.
+List<DateTime> _days(Officer o) => app.liveVisits ? [...visitDays(app.now())] : [for (var d = 24; d <= 27; d++) DateTime(2026, 10, d)];
+List<String> _times(Officer o, DateTime d) => [for (final t in visitTimes) if (!o.taken.contains('${dayKey(d)} $t')) t];
+String _fieldText() => app.fieldName.replaceFirst(', ', ' · ');
+String _visitWord(VisitStatus s) => switch (s) { VisitStatus.requested => 'Waiting for the officer', VisitStatus.accepted => 'Accepted', VisitStatus.declined => 'Declined', VisitStatus.cancelled => 'Cancelled', VisitStatus.done => 'Report ready' };
+
+class _Book extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final o = _officer(), days = _days(o), free = _times(o, app.visitDay);
+    Widget box(Widget child, bool on, double h, VoidCallback tap) => Tap(onTap: tap, child: Container(height: h, alignment: Alignment.center, decoration: BoxDecoration(color: on ? C.forest : C.white, borderRadius: BorderRadius.circular(12), border: on ? null : Border.all(color: C.line)), child: child));
+    Widget day(DateTime d) {
+      final on = sameDay(d, app.visitDay), text = weekDate(d).split(' ');
+      return box(Column(mainAxisSize: MainAxisSize.min, children: [Text(text[0], style: T.caption.c(on ? C.white : C.ink)), Text(text[1], style: T.title3.c(on ? C.white : C.ink))]), on, 64, () {
+        final t = _times(o, d);
+        if (t.isEmpty) return toast(context, 'This day is fully booked');
+        app.update(() {
+          app.visitDay = d;
+          if (!t.contains(app.visitTime)) app.visitTime = t.first;
+        });
+      });
+    }
+
+    return AppScreen(
+      nav: NavBar(title: 'Book ${o.name.split(' ').first}'),
+      pinned: [
+        ActionButton('Confirm booking', run: () async {
+          await app.book();
+          if (context.mounted) open(context, 'F43');
+        }),
+      ],
+      children: [
+        AppCard(
+          child: Row(children: [
+            Avatar(src: o.photo, name: o.name, size: 56),
+            hgap(12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(o.name, style: T.title3), Row(children: [Text('Soil officer · ', style: T.sub.ink2), const AppIcon(Ic.star, size: 14, color: C.warn, filled: true), Text(' ${o.rating}${o.rating == 'New' ? '' : ' rating'}', style: T.sub.ink2)])])),
+          ]),
+        ),
+        _label(app.liveVisits ? 'Choose date · ${monthName(app.visitDay)}' : 'Choose date', top: 24),
+        if (app.liveVisits)
+          SizedBox(height: 64, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: days.length, separatorBuilder: (_, _) => hgap(8), itemBuilder: (_, i) => SizedBox(width: 72, child: day(days[i]))))
+        else
+          Row(children: spaced([for (final d in days) Expanded(child: day(d))], 8)),
+        _label('Choose time', top: 24),
+        Row(
+          children: spaced([
+            for (final t in visitTimes)
+              Expanded(child: box(Text(t, style: T.sub.c(!free.contains(t) ? const Color(0xFFA9B3AB) : t == app.visitTime ? C.white : C.ink)), t == app.visitTime && free.contains(t), 44, () => free.contains(t) ? app.update(() => app.visitTime = t) : toast(context, 'This time is already booked'))),
+          ], 8),
+        ),
+        _label('Field location', top: 24),
+        MapTile(height: 120, label: '${_fieldText().split(' · ').first} · ${app.district}'),
+        gap(24),
+        Field('Notes for the officer', value: app.visitNotes, maxLength: 500, onChanged: (v) => app.visitNotes = v),
+        gap(24),
+        Group(header: 'Fees', children: [KV('Visit', money(o.fee)), KV('Booking', money(bookingFee)), TotalKV('Total', money(o.fee + bookingFee))]),
+      ],
+    );
+  }
 }
 
 Widget _booked(BuildContext context) {
-  final o = _officer();
-  const days = {'Sat': 'Saturday', 'Sun': 'Sunday', 'Mon': 'Monday', 'Tue': 'Tuesday'};
-  final [d, n] = app.visitDay.split(' ');
+  final v = app.openVisit, o = _officer(), name = v?.officer ?? o.name, first = name.split(' ').first, fee = v?.fee ?? o.fee, s = v?.status ?? VisitStatus.accepted;
+  final (icon, title, text, tone) = switch (s) {
+    VisitStatus.requested => (Ic.clock, 'Booking sent', '$first will answer soon. We will send you a notification.', Tone.info),
+    VisitStatus.accepted => (Ic.check, 'Booking confirmed', '$first will visit your field.', Tone.good),
+    VisitStatus.declined => (Ic.calendar, '$first cannot visit', 'Please choose another officer or day.', Tone.warn),
+    VisitStatus.cancelled => (Ic.calendar, 'Booking cancelled', '$first will not visit your field.', Tone.warn),
+    VisitStatus.done => (Ic.report, 'Your soil report is ready', '$first sent your soil values.', Tone.good),
+  };
   return AppScreen(center: true, children: [
-    Hero2(Ic.check, 'Booking confirmed', text: '${o.name.split(' ').first} will visit your field.'),
+    Hero2(icon, title, text: text, tone: tone),
     gap(24),
     Group(children: [
-      KV('Officer', o.name),
-      KV('Date', '${days[d]}, $n October 2026'),
-      KV('Time', app.visitTime),
-      const KV('Field', 'Field 1 · Potato plot'),
-      KV('Visit', money(o.fee)),
+      KV('Officer', name),
+      KV('Date', fullDate(v?.day ?? app.visitDay)),
+      KV('Time', v?.time ?? app.visitTime),
+      KV('Field', (v?.field ?? app.fieldName).replaceFirst(', ', ' · ')),
+      KV('Visit', money(fee)),
       KV('Booking', money(bookingFee)),
-      TotalKV('Total', money(o.fee + bookingFee)),
+      TotalKV('Total', money(fee + bookingFee)),
     ]),
     gap(24),
-    Button('Done', onTap: () => reset(context, app.hasDevice ? 'F19' : 'F20')),
+    if (s == VisitStatus.done) ...[
+      Button('See the report', onTap: () {
+        app.newReport = app.myReports.where((r) => r.officer == name).firstOrNull ?? app.newReport;
+        open(context, 'F45');
+      }),
+      gap(8),
+    ],
+    if (s == VisitStatus.declined) ...[Button('Find another officer', onTap: () => swap(context, 'F41')), gap(8)],
+    Button('Done', kind: s == VisitStatus.done || s == VisitStatus.declined ? Btn.secondary : Btn.primary, onTap: () => reset(context, app.hasDevice ? 'F19' : 'F20')),
     gap(8),
-    Button('Add to calendar', kind: Btn.text, icon: Ic.calendar, onTap: () => toast(context, 'Calendar link comes in a later phase')),
+    if (v == null || s == VisitStatus.accepted) Button('Add to calendar', kind: Btn.text, icon: Ic.calendar, onTap: () => toast(context, 'Calendar link comes in a later phase')),
+    if (v != null && (s == VisitStatus.requested || s == VisitStatus.accepted))
+      ActionButton('Cancel booking', kind: Btn.destructive, run: () async {
+        final yes = await confirm(context, title: 'Cancel this visit?', message: '$first will be told that you cancelled.', cancel: 'Keep it', ok: 'Cancel visit', destructive: true);
+        if (yes) await app.cancelVisit();
+      }),
   ]);
 }
 
@@ -792,14 +877,14 @@ Widget _hordi(BuildContext context) {
 }
 
 Widget _received(BuildContext context) {
-  final r = app.report;
+  final n = app.newReport, r = n?.values ?? app.report;
   return AppScreen(center: true, children: [
-    const Hero2(Ic.report, 'Your soil report from Renujaan Ravichandran is ready', badge: Ic.check, eyebrow: 'Report ready', text: 'We found the best crops for Field 1 using your new soil values.'),
+    Hero2(Ic.report, 'Your soil report from ${n?.officer ?? 'Renujaan Ravichandran'} is ready', badge: Ic.check, eyebrow: 'Report ready', text: n == null ? 'We found the best crops for Field 1 using your new soil values.' : 'Use the new soil values to find the best crops for ${n.field}.'),
     gap(24),
     AppCard(
       child: Column(children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Field 1 · Potato plot', style: T.headline), Text('Tested 19 October 2026 · Sent Tue 20 Oct', style: T.foot.ink2)])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(n?.field.replaceFirst(', ', ' · ') ?? 'Field 1 · Potato plot', style: T.headline), Text(n == null ? 'Tested 19 October 2026 · Sent Tue 20 Oct' : 'Tested ${n.values.date} · Sent ${weekDate(n.at)}', style: T.foot.ink2)])),
           const Status(Tone.good, 'Complete'),
         ]),
         gap(16),
@@ -811,9 +896,13 @@ Widget _received(BuildContext context) {
         ),
       ]),
     ),
+    if (n != null && n.notes.isNotEmpty) ...[gap(16), Note(n.notes, title: 'Notes from ${n.officer.split(' ').first}')],
     gap(24),
     Button('See crop advice', onTap: () async {
-      app.update(() => app.useReport = true);
+      app.update(() {
+        app.useReport = true;
+        app.report = r;
+      });
       getAdvice(context, replace: true);
     }),
   ]);
