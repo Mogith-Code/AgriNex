@@ -84,6 +84,15 @@ class AppState extends ChangeNotifier {
   bool hasDevice = true;
   String fieldName = 'Field 1, Potato plot';
 
+  /// "Field 1 · Potato plot"
+  String get fieldTitle => fieldName.trim().isEmpty ? 'Field 1' : fieldName.trim().replaceFirst(', ', ' · ');
+
+  /// "Field 1", for small places.
+  String get fieldShort {
+    final s = fieldTitle.split(' · ').first;
+    return s.length > 16 ? '${s.substring(0, 15)}…' : s;
+  }
+
   /// From the QR code on the device box.
   String deviceId = AppConfig.deviceId;
 
@@ -269,8 +278,12 @@ class AppState extends ChangeNotifier {
     return known && name.trim().isNotEmpty;
   }
 
-  /// Opens the session of the last time. Called once, before the first screen.
+  /// True when a soil officer was signed in, but the server could not be reached at the start.
+  bool startFailed = false;
+
+  /// Opens the session of the last time. Called before the first screen, and again from F67.
   Future<void> start() async {
+    startFailed = false;
     try {
       var who = await services.auth.restore().timeout(const Duration(seconds: 6));
       final auth = services.auth;
@@ -282,7 +295,11 @@ class AppState extends ChangeNotifier {
       }
       if (who == null) return;
       if (liveVisits && who.$2 == Role.officer) {
-        await enterOfficer(who.$1);
+        try {
+          await enterOfficer(who.$1).timeout(const Duration(seconds: 8));
+        } catch (_) {
+          startFailed = true;
+        }
         return;
       }
       enter(who.$2, who.$1);
@@ -293,6 +310,7 @@ class AppState extends ChangeNotifier {
 
   /// The first screen after the splash.
   String get homeScreen {
+    if (startFailed) return 'F67';
     if (!signedIn) return 'F02';
     if (role == Role.officer) return 'O04';
     if (name.trim().isEmpty) return 'F09';
@@ -647,19 +665,19 @@ class AppState extends ChangeNotifier {
     _wasPumping = r.pump;
     _wasOnline = d.online;
     if (!hasDevice || role != Role.farmer) return;
-    if (lost) addNotice(Notice('offline-${t.millisecondsSinceEpoch}', NoticeType.offline, 'Device offline', 'Field 1', t, 'F28', critical: true));
+    if (lost) addNotice(Notice('offline-${t.millisecondsSinceEpoch}', NoticeType.offline, 'Device offline', fieldShort, t, 'F28', critical: true));
     if (!d.online) return;
-    if (r.fault) return addNotice(Notice('fault-$day', NoticeType.soil, 'Moisture sensor problem. Watering is paused', 'Field 1', t, 'F27', critical: true));
-    if (finished && d.litresThisRun >= 1) addNotice(Notice('water-${t.millisecondsSinceEpoch}', NoticeType.watering, 'Watering finished: ${d.litresThisRun.round()} L used', 'Field 1', t, 'F22'));
-    if (r.humidity >= 75) addNotice(Notice('humid-$day', NoticeType.disease, 'High humidity: fungal disease risk', 'Field 1', t, 'F21'));
-    if (r.moisture < r.target.$1 && !r.pump) addNotice(Notice('dry-$day', NoticeType.soil, 'Soil moisture low in Field 1', 'Field 1', t, 'F21'));
+    if (r.fault) return addNotice(Notice('fault-$day', NoticeType.soil, 'Moisture sensor problem. Watering is paused', fieldShort, t, 'F27', critical: true));
+    if (finished && d.litresThisRun >= 1) addNotice(Notice('water-${t.millisecondsSinceEpoch}', NoticeType.watering, 'Watering finished: ${d.litresThisRun.round()} L used', fieldShort, t, 'F22'));
+    if (r.humidity >= 75) addNotice(Notice('humid-$day', NoticeType.disease, 'High humidity: fungal disease risk', fieldShort, t, 'F21'));
+    if (r.moisture < r.target.$1 && !r.pump) addNotice(Notice('dry-$day', NoticeType.soil, 'Soil moisture low in $fieldShort', fieldShort, t, 'F21'));
   }
 
   /// A new scan goes to the top of the history.
   void saveScan() {
     final r = leaf;
     if (r == null) return;
-    final s = Scan(_scanName(r), 'Today · Field 1', r.healthy ? 'Treated' : 'Watching', leafImage, r.screen, bytes: leafBytes, result: r);
+    final s = Scan(_scanName(r), 'Today · $fieldShort', r.healthy ? 'Treated' : 'Watching', leafImage, r.screen, bytes: leafBytes, result: r);
     update(() => scans = [s, ...scans]);
   }
 
@@ -696,8 +714,8 @@ class AppState extends ChangeNotifier {
   Future<void> askExpert() async {
     final photo = leafBytes ?? (await rootBundle.load('packages/agrinex_ui/$leafImage')).buffer.asUint8List();
     final r = leaf ?? LeafResult.notChecked;
-    final id = await services.expert.ask(r, photo, field: 'Field 1', farmer: name, district: district);
-    final sent = Scan(_scanName(r), 'Today · Field 1', 'Expert reviewing', leafImage, 'F53', bytes: leafBytes, result: r,
+    final id = await services.expert.ask(r, photo, field: fieldShort, farmer: name, district: district);
+    final sent = Scan(_scanName(r), 'Today · $fieldShort', 'Expert reviewing', leafImage, 'F53', bytes: leafBytes, result: r,
         expert: id == null ? null : ExpertCase(id: id, sentAt: DateTime.now(), result: r));
     // The saved scan of the same photo becomes this one.
     update(() {
@@ -751,7 +769,7 @@ class AppState extends ChangeNotifier {
         // Sent before the app was closed.
         final photo = await services.expert.photo(c.id);
         final d = c.sentAt, today = sameDay(d, _clock());
-        final s = Scan(_scanName(c.result), '${today ? 'Today' : shortDate(d)} · Field 1', 'Expert reviewing', Img.late, 'F53', bytes: photo, result: c.result, expert: c);
+        final s = Scan(_scanName(c.result), '${today ? 'Today' : shortDate(d)} · $fieldShort', 'Expert reviewing', Img.late, 'F53', bytes: photo, result: c.result, expert: c);
         update(() => scans = [s, ...scans]);
         _put(s, c);
       }

@@ -11,7 +11,24 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   app = AppState(store: await PhoneStore.open());
   await app.start();
+  // A screen that cannot be drawn shows words instead of an empty grey box.
+  if (kReleaseMode) ErrorWidget.builder = (_) => const _Broken();
   runApp(const AgriNexApp());
+}
+
+/// The words of F70. It must not need anything that can break as well.
+class _Broken extends StatelessWidget {
+  const _Broken();
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: C.bg,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text('Something went wrong\nWe could not load this page. Your saved farm data is safe. Please go back and try again.', textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: T.body),
+          ),
+        ),
+      );
 }
 
 class AgriNexApp extends StatefulWidget {

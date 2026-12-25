@@ -18,6 +18,7 @@ class _Server {
   final bookings = <Map<String, dynamic>>[], reports = <Map<String, dynamic>>[], calls = <String>[];
   String? refuse;
   int refuseStatus = 409;
+  bool internet = true;
 
   static Map<String, dynamic> person({String status = 'active'}) => {
         'uid': 'o1', 'name': 'Test Officer', 'phone': '0712345678', 'district': 'Kandy', 'areas': 'Kandy, Matale', 'qualification': 'Diploma', 'visitFee': 1700, 'status': status, 'reason': status == 'rejected' ? 'Not readable' : '',
@@ -31,6 +32,7 @@ class _Server {
   late final client = MockClient((r) async {
     final path = r.url.path;
     calls.add('${r.method} $path');
+    if (!internet) throw http.ClientException('no internet');
     http.Response json(Object? o, [int code = 200]) => http.Response.bytes(utf8.encode(jsonEncode(o)), code);
     if (refuse != null && r.method == 'POST') return json({'detail': refuse}, refuseStatus);
     final body = r.body.isEmpty ? const <String, dynamic>{} : jsonDecode(r.body) as Map<String, dynamic>;
@@ -254,5 +256,34 @@ void main() {
     expect(a.openRequest!.id, 'b1');
     expect(a.openNotice(n('booking-old')), 'O07');
     a.dispose();
+  });
+
+  testWidgets('a soil officer who starts the app without internet can try again', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(440, 956);
+    addTearDown(tester.view.reset);
+    server
+      ..officer = _Server.person()
+      ..internet = false;
+    app = AppState(services: services(), store: MemoryStore()..values['session'] = '["71 234 5678","officer"]', clock: () => today);
+    await app.start();
+    expect(app.homeScreen, 'F67');
+    await tester.pumpWidget(AgriNexApp(key: UniqueKey(), home: app.homeScreen));
+    await tap(tester, 'Try again');
+    expect(current(tester), 'F67');
+    server.internet = true;
+    await tap(tester, 'Try again');
+    expect(current(tester), 'O04');
+    expect(find.textContaining('Good morning, Test'), findsOneWidget);
+    await finish(tester);
+  });
+
+  test('field names of real farmers', () {
+    app = AppState(services: services(), store: MemoryStore(), clock: () => today);
+    expect((app.fieldTitle, app.fieldShort), ('Field 1 · Potato plot', 'Field 1'));
+    app.fieldName = 'The big field behind the school';
+    expect(app.fieldShort, 'The big field b…');
+    app.fieldName = ' ';
+    expect(app.fieldTitle, 'Field 1');
   });
 }

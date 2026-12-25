@@ -228,6 +228,20 @@ void main() {
       expect(cloud.urls.last.path, '/status');
       await close(tester);
     });
+    testWidgets('no internet since the start, then it comes back', (tester) async {
+      final cloud = FakeCloud(DateTime.now)..internet = false;
+      await show(tester, 'F19', services: cloud.services());
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('No internet'), findsOneWidget);
+      expect(find.text('Soil moisture'), findsNothing, reason: 'no made-up readings');
+      cloud.internet = true;
+      await tap(tester, 'Try again');
+      expect(find.text('42%'), findsOneWidget);
+      cloud.internet = false;
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('42%'), findsOneWidget, reason: 'the last values stay');
+      await close(tester);
+    });
     testWidgets('less water is sent to the device, and shown when the device confirms it', (tester) async {
       final cloud = await open(tester, 'F50');
       expect(app.device.lessWater, isFalse);

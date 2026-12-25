@@ -6,6 +6,7 @@ import '../services/dummy_data.dart';
 import '../services/models.dart';
 import '../services/share.dart';
 import 'crop_screens.dart' show num1;
+import 'home_screens.dart' show lastSeenText, noInternet;
 import 'leaf_screens.dart' show share;
 import 'setup_screens.dart' show addDevice, errorText;
 
@@ -22,7 +23,13 @@ final Map<String, WidgetBuilder> accountScreens = {
   'F64': _receipt,
   'F65': (_) => _Help(),
   'F66': _settings,
-  'F67': (c) => _empty(c, 'Home', Ic.wifiOff, 'No internet', 'Check your connection and try again. Automatic watering still works on your device.', 'Try again', Tone.warn, () => reset(c, 'F19')),
+  'F67': (c) => AppScreen(
+      nav: const NavBar(title: 'Home'),
+      center: true,
+      children: noInternet(() async {
+        if (app.startFailed) await app.start();
+        if (c.mounted && !app.startFailed) reset(c, app.signedIn ? app.homeScreen : 'F19');
+      })),
   'F68': (c) => _empty(c, 'My plans', Ic.calendar, 'No crop plans yet', 'Create a 2–3 season plan to improve your soil and break disease cycles.', 'Create a crop plan', Tone.good, () => reset(c, 'F29')),
   'F69': (c) => _empty(c, 'Scan history', Ic.camera, 'No leaf scans yet', 'Take a clear photo of a sick leaf to get a quick result.', 'Scan a leaf', Tone.good, () => open(c, 'F47')),
   'F70': (c) => _empty(c, 'Field details', Ic.alert, 'Something went wrong', 'We could not load this page. Your saved farm data is safe.', 'Retry', Tone.danger, () => reset(c, 'F19')),
@@ -131,8 +138,8 @@ Widget _fields(BuildContext context) {
   return AppScreen(nav: const NavBar(title: 'My fields and devices'), children: [
     AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        head('Field 1', app.demo ? 'Potato plot · 1 acre' : '${num1(app.landAcres)} acres', app.hasDevice ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'No device', icon: Ic.wifiOff)),
-        if (app.hasDevice) _device(context, app.deviceId, 'Field 1 device · Last sync 2 min ago', 'F26'),
+        head(app.fieldShort, app.demo ? 'Potato plot · 1 acre' : '${num1(app.landAcres)} acres', app.hasDevice ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'No device', icon: Ic.wifiOff)),
+        if (app.hasDevice) _device(context, app.deviceId, '${app.fieldShort} device · Last sync ${lastSeenText()}', 'F26'),
       ]),
     ),
     if (app.demo) ...[

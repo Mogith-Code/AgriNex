@@ -78,6 +78,8 @@ abstract class DeviceService extends ChangeNotifier {
 
   /// When the last message came, or null when there is none.
   DateTime? get lastSeen => null;
+  /// Nothing could be read since the start, because there is no internet.
+  bool get noInternet => false;
   int? get rssi => null;
   String get firmware => '–';
 

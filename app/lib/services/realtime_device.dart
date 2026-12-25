@@ -41,12 +41,15 @@ class RealtimeDevice extends DeviceService {
   (int, int)? _wantTarget;
   int _wantMinutes = 10, _sendNo = 0;
 
+  bool _failed = false;
+
   @override
   void use(String deviceId) {
     if (deviceId == id) return;
     id = deviceId;
     _live = _none;
     _loading = true;
+    _failed = false;
     _ts = _handled = _leftSec = 0;
     _seenAt = null;
     _rssi = null;
@@ -61,6 +64,8 @@ class RealtimeDevice extends DeviceService {
   bool get loading => _loading;
   @override
   bool get online => _seenAt != null && _now().difference(_seenAt!) < _offlineAfter;
+  @override
+  bool get noInternet => _failed && _ts == 0;
   @override
   DateTime? get lastSeen => _ts == 0 ? null : DateTime.fromMillisecondsSinceEpoch(_ts);
   @override
@@ -125,10 +130,11 @@ class RealtimeDevice extends DeviceService {
     try {
       final v = await _get('live');
       if (v is Map) _read(v);
-      _loading = false;
+      _loading = _failed = false;
     } catch (_) {
       // No internet: keep the last values. `online` turns false by itself.
       _loading = false;
+      _failed = true;
     } finally {
       _asking = false;
     }

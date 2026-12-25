@@ -5,6 +5,7 @@ import '../kit/kit.dart';
 import '../services/account.dart' show dayName;
 import '../services/app_state.dart';
 import '../services/models.dart';
+import 'live_parts.dart' show ActionButton;
 import 'setup_screens.dart' show addDevice;
 
 /// F19–F28: home, live monitoring, watering and device.
@@ -22,7 +23,10 @@ final Map<String, WidgetBuilder> homeScreens = {
   'F28': _offline,
 };
 
-const _fieldTitle = 'Field 1 · Potato plot';
+String get _fieldTitle => app.fieldTitle;
+
+/// "morning". The design always shows the morning.
+String partOfDay(DateTime t, {bool sample = false}) => sample || t.hour < 12 ? 'morning' : t.hour < 17 ? 'afternoon' : 'evening';
 
 /// "2 min ago". The dummy device keeps the text from the design.
 String lastSeenText() {
@@ -51,18 +55,18 @@ Future<bool> tell(BuildContext context, Future<CommandResult> command, {String? 
 }
 
 Widget _header(BuildContext context) => LargeTitle(
-      'Good morning, ${app.firstName}',
+      'Good ${partOfDay(app.now(), sample: app.sampleTime)}, ${app.firstName}',
       right: Transform.translate(offset: const Offset(8, 0), child: IconAction(Ic.bell, 'Notifications', badge: app.newNotices == 0 ? null : '${app.newNotices}', onTap: () => open(context, 'F57'))),
       child: Row(children: [
         const LogoMark(size: 28),
         hgap(8),
         Expanded(child: Text(dayName(app.now()), style: T.sub.ink2)),
-        Transform.translate(offset: const Offset(8, 0), child: TextAction('Field 1', style: T.sub, icon: Ic.chevron, onTap: () => pickField(context))),
+        Transform.translate(offset: const Offset(8, 0), child: TextAction(app.fieldShort, style: T.sub, icon: Ic.chevron, onTap: () => pickField(context))),
       ]),
     );
 
 Future<void> pickField(BuildContext context) async {
-  final f = await pick(context, 'Choose a field', ['Field 1', 'Home garden']);
+  final f = await pick(context, 'Choose a field', [app.fieldShort, if (app.demo) 'Home garden']);
   if (f == 'Home garden' && context.mounted) open(context, 'F28');
 }
 
@@ -124,9 +128,17 @@ class _Tiles extends StatelessWidget {
       );
 }
 
+/// The words of F67. [retry] runs while the button waits.
+List<Widget> noInternet(Future<void> Function() retry) => [
+      const Hero2(Ic.wifiOff, 'No internet', tone: Tone.warn, text: 'Check your connection and try again. Automatic watering still works on your device.'),
+      gap(24),
+      ActionButton('Try again', run: retry),
+    ];
+
 Widget _home(BuildContext context) {
   final r = app.device.reading;
   final d = app.device;
+  if (d.noInternet) return AppScreen(nav: _header(context), tabBar: const AppTabBar(0), center: true, children: noInternet(d.refresh));
   final low = r.moisture < r.target.$1;
   final noPh = r.ph.isNaN, noProbe = r.fault || r.moisture.isNaN;
   (String?, Tone) state(bool missing, bool bad, String badWord) => missing ? (d.loading ? null : 'No reading', Tone.danger) : (bad ? badWord : 'Good', bad ? Tone.warn : Tone.good);
@@ -613,7 +625,7 @@ class _DeviceState extends State<_Device> {
   }
 
   Future<void> _remove() async {
-    final yes = await confirm(context, title: 'Remove this device?', message: 'Field 1 will stop sending live readings and automatic watering will stop.', cancel: 'Cancel', ok: 'Remove', destructive: true);
+    final yes = await confirm(context, title: 'Remove this device?', message: '${app.fieldShort} will stop sending live readings and automatic watering will stop.', cancel: 'Cancel', ok: 'Remove', destructive: true);
     if (!yes || !mounted) return;
     app.device.stop();
     app.update(() {
@@ -644,7 +656,7 @@ class _DeviceState extends State<_Device> {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(12)), child: const AppIcon(Ic.wifi, size: 26, color: C.lime)),
               hgap(12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Field 1 Device', style: T.title3.c(C.white)), Text('ESP32 · AGX-2041', style: T.foot.c(white80))])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${app.fieldShort} Device', style: T.title3.c(C.white)), Text('ESP32 · AGX-2041', style: T.foot.c(white80))])),
               fault ? const Status(Tone.warn, 'Sensor fault') : d.online ? const Status(Tone.good, 'Online') : Status(Tone.warn, d.loading ? 'Connecting' : 'Offline', icon: Ic.wifiOff),
             ]),
             gap(16),
@@ -691,7 +703,7 @@ Widget _offline(BuildContext context) => AppScreen(nav: const NavBar(title: 'Dev
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               !app.device.isDummy && app.device.online ? const Status(Tone.good, 'Online') : const Status(Tone.warn, 'Offline', icon: Ic.wifiOff),
               gap(8),
-              Text(app.device.isDummy ? 'Garden device is offline since 9:40 AM' : app.device.online ? 'Field 1 device is online' : 'Field 1 device is offline${app.device.lastSeen == null ? '' : ' since ${clockText(app.device.lastSeen!)}'}', style: T.title3),
+              Text(app.device.isDummy ? 'Garden device is offline since 9:40 AM' : app.device.online ? '${app.fieldShort} device is online' : '${app.fieldShort} device is offline${app.device.lastSeen == null ? '' : ' since ${clockText(app.device.lastSeen!)}'}', style: T.title3),
               gap(4),
               Text(app.device.isDummy ? 'Home garden · 0.2 acre. Live readings are not available.' : app.device.online ? 'Live readings are coming in.' : 'Live readings are not available.', style: T.sub.ink2),
             ]),
