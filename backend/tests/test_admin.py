@@ -1,6 +1,7 @@
 import base64
 
 import pytest
+from conftest import dev
 from app.config import Settings
 from app.main import create_app
 from fastapi.testclient import TestClient
@@ -13,7 +14,7 @@ RULE = {"crop": "Potato", "family": "Solanaceae", "moisture": [40, 60], "ph": [5
 
 @pytest.fixture
 def c():
-    return TestClient(create_app(Settings({"DUMMY_AUTH": "true"})))
+    return dev()
 
 
 def actions(c):
@@ -91,7 +92,11 @@ def test_broadcast(c):
     assert c.post("/v1/admin/broadcast", headers=ADMIN, json={**b, "target": "all"}).json()["reached"] == 2
 
 
-def test_not_connected_without_development_mode(locked, monkeypatch):
-    monkeypatch.setattr("app.auth.verify", lambda *_: {"sub": "u", "role": "admin", "iss": "https://securetoken.google.com/test-project"})
-    for path in ("admin/farmers", "admin/audit", "officers", "bookings"):
-        assert locked.get(f"/v1/{path}", headers={"Authorization": "Bearer x"}).status_code == 501
+def test_real_sign_in_uses_the_role_and_name_of_the_token(locked, monkeypatch):
+    who = {"sub": "u", "role": "admin", "name": "Test Admin", "iss": "https://securetoken.google.com/test-project"}
+    monkeypatch.setattr("app.auth.verify", lambda *_: who)
+    h = {"Authorization": "Bearer x"}
+    assert locked.post("/v1/profile", headers=h, json={"name": "F", "phone": "0770000000", "district": "Kandy", "landAcres": 1}).status_code == 204
+    assert [f["name"] for f in locked.get("/v1/admin/farmers", headers=h).json()] == ["F"]
+    locked.post("/v1/admin/farmers/u/suspend", headers=h)
+    assert locked.get("/v1/admin/farmers", headers=h).status_code == 403

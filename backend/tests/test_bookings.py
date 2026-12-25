@@ -2,6 +2,7 @@ import base64
 from datetime import datetime, timedelta
 
 import pytest
+from conftest import dev
 from app.bookings import SRI_LANKA, hide_phone
 from app.config import Settings
 from app.main import create_app
@@ -13,7 +14,7 @@ REPORT = {"N": 18, "P": 24, "K": 110, "pH": 6.4, "EC": 0.8, "testDate": "19 Oct 
 
 @pytest.fixture
 def c():
-    return TestClient(create_app(Settings({"DUMMY_AUTH": "true"})))
+    return dev()
 
 
 CERTIFICATE = base64.b64encode(b"\xff\xd8\xff\xe0" + b"paper" * 10).decode()

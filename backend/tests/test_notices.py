@@ -1,4 +1,5 @@
 from app.notices import Notices
+from conftest import new_db
 from fastapi import BackgroundTasks
 
 A, B = {"X-Dev-User": "na"}, {"X-Dev-User": "nb"}
@@ -17,29 +18,29 @@ class Phone:
 
 def test_push_follows_the_settings():
     phone = Phone()
-    n = Notices(phone)
-    n.tokens["u"] = {"phone-1": {"watering"}}
+    n = Notices(new_db(), phone)
+    n.add_phone("u", "phone-1", ["watering"])
     for kind in ("watering", "payment", "expert"):
         n.push("u", n.add("u", kind, "t", "d"))
     assert [k for _, k in phone.got] == ["watering", "expert"]
-    assert len(n.items["u"]) == 3  # the list has all of them
+    assert len(n.list("u")) == 3  # the list has all of them
 
 
 def test_old_phones_and_errors():
-    n = Notices(Phone(gone=True))
-    n.tokens["u"] = {"phone-1": {"soil"}}
+    n = Notices(new_db(), Phone(gone=True))
+    n.add_phone("u", "phone-1", ["soil"])
     n.push("u", n.add("u", "soil", "t", "d"))
-    assert n.tokens["u"] == {}
-    n = Notices(Phone(broken=True))
-    n.tokens["u"] = {"phone-1": {"soil"}}
+    assert n.phones("u") == []
+    n = Notices(new_db(), Phone(broken=True))
+    n.add_phone("u", "phone-1", ["soil"])
     n.push("u", n.add("u", "soil", "t", "d"))  # must not raise
 
 
 def test_the_same_notice_is_kept_once():
-    n = Notices()
+    n = Notices(new_db())
     for _ in range(2):
         n.tell(BackgroundTasks(), "u", "expert", "t", "d", "scan-1")
-    assert len(n.items["u"]) == 1
+    assert len(n.list("u")) == 1
 
 
 def test_a_phone_belongs_to_one_person(api):

@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 import pytest
+from conftest import dev as backend
+from conftest import new_db
 from app import payments as pay
 from app.config import Settings
 from app.main import create_app
@@ -14,12 +16,12 @@ A, B = {"X-Dev-User": "a"}, {"X-Dev-User": "b"}
 
 @pytest.fixture
 def c():
-    return TestClient(create_app(Settings(KEYS)))
+    return backend(**KEYS)
 
 
 @pytest.fixture
 def dev():
-    return TestClient(create_app(Settings({"DUMMY_AUTH": "true"})))
+    return backend()
 
 
 def start(c, plan="Smart Farm", who=A, **more):
@@ -127,8 +129,11 @@ def test_plan_time():
     t = datetime(2027, 1, 31, tzinfo=timezone.utc)
     assert pay.add_months(t, 1).date().isoformat() == "2027-02-28"
     assert pay.add_months(t.replace(month=12), 1).date().isoformat() == "2028-01-31"
-    s = pay.Accounts()
-    new = lambda i, plan="Smart Farm": {"id": i, "uid": "a", "plan": plan, "yearly": False, "status": "pending"}  # noqa: E731
+    s = pay.Accounts(new_db())
+
+    def new(i, plan="Smart Farm"):
+        s.db.put("payments", i, {"id": i, "uid": "a", "plan": plan, "yearly": False, "status": "pending"})
+        return i
     first = datetime(2026, 10, 19, tzinfo=timezone.utc)
     s.paid(new("1"), "", "", first)
     s.paid(new("2"), "", "", first + timedelta(days=20))  # early: no days are lost
@@ -145,10 +150,11 @@ def test_settings_need_both_keys():
         Settings({**KEYS, "PUBLIC_URL": "http://x"})
 
 
-def test_not_connected_without_a_database(locked, monkeypatch):
+def test_payments_need_payhere_keys_with_real_sign_in(locked, monkeypatch):
     from app import auth
     monkeypatch.setattr(auth, "verify", lambda *_: {"sub": "u", "iss": "https://securetoken.google.com/test-project"})
-    for path in ("/v1/account", "/v1/payments", "/v1/notifications"):
+    for path in ("/v1/payments/x", "/v1/account"):
         assert locked.get(path).status_code == 401
-        assert locked.get(path, headers={"Authorization": "Bearer x"}).status_code == 501
+        assert locked.get(path, headers={"Authorization": "Bearer x"}).status_code in (200, 404)
+    assert locked.post("/v1/payments", headers={"Authorization": "Bearer x"}, json={"plan": "Smart Farm"}).status_code == 501
     assert locked.post("/pay-test").status_code in (404, 405)
