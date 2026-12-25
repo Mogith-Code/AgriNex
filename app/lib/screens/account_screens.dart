@@ -41,6 +41,20 @@ Widget _notifications(BuildContext context) {
   return AppScreen(
     nav: NavBar(title: 'Notifications', side: 156, right: TextAction('Mark all as read', onTap: () => app.update(() => app.notificationsRead = true))),
     children: [
+      if (app.scans.any((s) => s.expert?.answer != null)) ...[
+        Group(header: 'New', children: [
+          for (final s in app.scans.where((s) => s.expert?.answer != null))
+            AppRow(icon: Ic.user, tile: Tile.teal, title: 'Answer from an agriculture expert', titleStyle: T.headline, subtitle: s.name, chevron: false, top: true, onTap: () {
+              app.update(() {
+                app.openScan = s;
+                app.leafImage = s.image;
+                app.leafBytes = s.bytes;
+              });
+              open(context, 'F54');
+            }),
+        ]),
+        gap(24),
+      ],
       Group(header: 'Today', children: [
         n(Ic.wifiOff, 'Device offline', '9:40 AM · Home garden', Tile.danger, 'F28', true),
         n(Ic.humidity, 'High humidity: fungal disease risk', '8:20 AM · Field 1', Tile.warn, 'F21', true),

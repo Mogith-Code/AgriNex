@@ -321,7 +321,7 @@ class _SoilToday extends StatelessWidget {
         Row(children: [
           Text('Your soil today', style: T.headline.c(C.white)),
           hgap(8),
-          Expanded(child: Text(report ? '${app.report.lab} report · ${app.report.date}' : 'Device ${AppConfig.deviceId} · ${lastSeenText()}', style: T.caption.c(white80), textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Expanded(child: Text(report ? '${app.report.lab} report · ${app.report.date}' : 'Device ${app.deviceId} · ${lastSeenText()}', style: T.caption.c(white80), textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis)),
         ]),
         gap(12),
         Row(
