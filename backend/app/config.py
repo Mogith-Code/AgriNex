@@ -12,6 +12,21 @@ class Settings:
         self.dummy_auth = env.get("DUMMY_AUTH", "false").lower() == "true"
         self.firebase_project = env.get("FIREBASE_PROJECT_ID", "")
         self.allowed_origins = [o for o in env.get("ALLOWED_ORIGINS", "").split(",") if o]
+        # PayHere: sandbox unless PAYHERE_LIVE=true. The secret stays on the server.
+        self.payhere_id = env.get("PAYHERE_MERCHANT_ID", "")
+        self.payhere_secret = env.get("PAYHERE_MERCHANT_SECRET", "")
+        self.payhere_live = env.get("PAYHERE_LIVE", "false").lower() == "true"
+        # PayHere needs an email address. Farmers have none, so receipts go to this one.
+        self.payhere_email = env.get("PAYHERE_EMAIL", "receipts@example.com")
+        # The address of this service on the internet, for PayHere's answer.
+        self.public_url = env.get("PUBLIC_URL", "").rstrip("/")
+        self.push = env.get("PUSH", "false").lower() == "true"
+        if bool(self.payhere_id) != bool(self.payhere_secret):
+            raise RuntimeError("Set both PAYHERE_MERCHANT_ID and PAYHERE_MERCHANT_SECRET")
+        if self.payhere_id and not self.public_url.startswith("https://"):
+            raise RuntimeError("PayHere needs PUBLIC_URL, starting with https://")
+        if self.push and not self.firebase_project:
+            raise RuntimeError("PUSH needs FIREBASE_PROJECT_ID")
         if self.model_source not in ("rules", "trained"):
             raise RuntimeError("MODEL_SOURCE must be 'rules' or 'trained'")
         # Cloud Run always sets K_SERVICE. The open development door must stay shut there.
