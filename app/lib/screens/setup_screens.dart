@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../kit/kit.dart';
 import '../services/http_crops.dart' show ApiException;
 import '../services/app_state.dart';
@@ -597,6 +599,49 @@ Widget _choosePath(BuildContext context) => AppScreen(nav: const NavBar(title: '
       Text('You can add a device later.', style: T.foot.ink2, textAlign: TextAlign.center),
     ]);
 
+/// The scanner needs a phone. In a browser the frame is tapped.
+final bool _realQr = !AppConfig.dummyCamera && !kIsWeb;
+
+/// The device number in an AgriNex QR code, or null for any other code.
+String? deviceIdFrom(String? code) => RegExp(r'\bAGX-\d{4,6}\b').stringMatch(code ?? '');
+
+class _QrCamera extends StatefulWidget {
+  const _QrCamera();
+  @override
+  State<_QrCamera> createState() => _QrCameraState();
+}
+
+class _QrCameraState extends State<_QrCamera> {
+  final _scanner = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _scanner.dispose();
+    super.dispose();
+  }
+
+  void _found(BarcodeCapture c) {
+    if (_done || c.barcodes.isEmpty) return;
+    final id = c.barcodes.map((b) => deviceIdFrom(b.rawValue)).nonNulls.firstOrNull;
+    if (id == null) return toast(context, 'This is not an AgriNex device code.');
+    _done = true;
+    app.update(() => app.deviceId = id);
+    app.device.use(id);
+    swap(context, 'F16');
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: MobileScanner(
+          controller: _scanner,
+          onDetect: _found,
+          errorBuilder: (_, _) => Center(child: Text('Allow the camera in your phone settings to scan the code.', style: T.sub.c(C.white), textAlign: TextAlign.center)),
+        ),
+      );
+}
+
 Widget _scanQr(BuildContext context) => AppScreen(
       tone: ScreenTone.dark,
       crossCenter: true,
@@ -608,15 +653,16 @@ Widget _scanQr(BuildContext context) => AppScreen(
         gap(24),
         Tap(
           label: 'Scan the QR code',
-          onTap: () => open(context, 'F16'),
+          onTap: _realQr ? null : () => open(context, 'F16'),
           child: Container(
             width: 288,
             height: 288,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: const Color(0x1A000000), borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0x4DFFFFFF))),
             child: Stack(alignment: Alignment.center, children: [
+              if (_realQr) const Positioned.fill(child: _QrCamera()),
               Positioned.fill(child: CustomPaint(painter: _CornerPainter())),
-              Container(width: 112, height: 112, alignment: Alignment.center, decoration: BoxDecoration(color: C.white, borderRadius: BorderRadius.circular(12)), child: const AppIcon(Ic.qr, size: 72, stroke: 1.3)),
+              if (!_realQr) Container(width: 112, height: 112, alignment: Alignment.center, decoration: BoxDecoration(color: C.white, borderRadius: BorderRadius.circular(12)), child: const AppIcon(Ic.qr, size: 72, stroke: 1.3)),
               Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 20), decoration: const BoxDecoration(color: C.lime, boxShadow: [BoxShadow(color: C.lime, blurRadius: 12)])),
             ]),
           ),
@@ -625,7 +671,7 @@ Widget _scanQr(BuildContext context) => AppScreen(
         Text('Scan the QR code on your AgriNex device', style: T.title2.c(C.white), textAlign: TextAlign.center),
         gap(8),
         Text('Hold the code inside the frame.', style: T.sub.c(white80), textAlign: TextAlign.center),
-        if (AppConfig.dummyDevice || AppConfig.rtdbUrl.isNotEmpty) Text('Demo mode: tap the frame to scan.', style: T.foot.c(white80), textAlign: TextAlign.center),
+        if (!_realQr) Text('Demo mode: tap the frame to scan.', style: T.foot.c(white80), textAlign: TextAlign.center),
       ],
     );
 
@@ -707,7 +753,7 @@ class _WifiState extends State<_Wifi> {
           gap(16),
           if (_loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: C.forest))),
           if (!_loading && _networks.isEmpty) ...[
-            Note('Open Wi-Fi in your phone settings and join “AgriNex-${AppConfig.deviceId}”. Then come back and try again.', tone: NoteTone.warn, icon: Ic.alert, title: 'Device not found'),
+            Note('Open Wi-Fi in your phone settings and join “AgriNex-${app.deviceId}”. Then come back and try again.', tone: NoteTone.warn, icon: Ic.alert, title: 'Device not found'),
             gap(12),
             Button('Try again', kind: Btn.secondary, onTap: () {
               setState(() => _loading = true);
@@ -769,7 +815,7 @@ Widget _connected(BuildContext context) {
     gap(24),
     AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('First live readings', style: T.title3), Text('${AppConfig.deviceId} · ${app.device.isDummy ? 'Updated just now' : 'Updated ${lastSeenText()}'}', style: T.foot.ink2)])), app.device.online ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'Waiting')]),
+        Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('First live readings', style: T.title3), Text('${app.deviceId} · ${app.device.isDummy ? 'Updated just now' : 'Updated ${lastSeenText()}'}', style: T.foot.ink2)])), app.device.online ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'Waiting')]),
         gap(16),
         FieldPair(tile(Ic.droplet, 'Soil moisture', show(r.moisture, unit: '%')), tile(Ic.ph, 'Soil pH', show(r.ph, digits: 1))),
         gap(12),
