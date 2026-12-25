@@ -28,3 +28,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Device passwords and keys
+secrets.h
