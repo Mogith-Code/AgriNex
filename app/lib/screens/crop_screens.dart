@@ -32,6 +32,22 @@ String num1(double v) => v == v.roundToDouble() ? v.round().toString() : v.toStr
 
 Widget _label(String t, {double top = 0}) => Padding(padding: EdgeInsets.only(top: top, bottom: 12), child: Text(t, style: T.headline));
 
+/// Free = one advice per season. Then the app offers Soil Report.
+Future<void> getAdvice(BuildContext context, {bool replace = false}) async {
+  if (app.canGetAdvice) return replace ? swap(context, 'F34') : open(context, 'F34');
+  await offerSoilReport(context, 'You have used your free crop advice', 'The Free plan has 1 advice per season.');
+}
+
+Future<void> offerSoilReport(BuildContext context, String title, String text) async {
+  final yes = await confirm(context, title: title, message: '$text Soil Report has no limit, for ${money(planNamed('Soil Report').price)} a month.', cancel: 'Not now', ok: 'Upgrade');
+  if (!yes || !context.mounted) return;
+  app.update(() {
+    app.chosenPlan = 'Soil Report';
+    app.yearly = false;
+  });
+  open(context, 'F11');
+}
+
 Widget _start(BuildContext context) {
   final r = app.device.reading;
   final useReport = app.useReport || !app.hasDevice;
@@ -41,7 +57,7 @@ Widget _start(BuildContext context) {
     pinned: [
       Button('Get advice', onTap: () {
         app.update(() => app.useReport = useReport);
-        open(context, 'F34');
+        getAdvice(context);
       }),
     ],
     children: [
@@ -77,7 +93,7 @@ class _MethodState extends State<_Method> {
   @override
   Widget build(BuildContext context) => AppScreen(
         nav: const NavBar(title: 'Add soil report'),
-        pinned: [Button('Continue', onTap: () => open(context, _photo ? 'F32' : 'F31'))],
+        pinned: [Button('Continue', onTap: () => !_photo ? open(context, 'F31') : app.plan == 'Free' ? offerSoilReport(context, 'Report upload is not in the Free plan', 'You can still type the values.') : open(context, 'F32'))],
         children: [
           Text('How will you add it?', style: T.title1),
           gap(8),
@@ -214,7 +230,7 @@ Widget _check(BuildContext context) {
     pinned: [
       Button('Save report', onTap: () {
         app.update(() => app.useReport = true);
-        open(context, 'F34');
+        getAdvice(context);
       }),
     ],
     children: [
@@ -798,7 +814,7 @@ Widget _received(BuildContext context) {
     gap(24),
     Button('See crop advice', onTap: () async {
       app.update(() => app.useReport = true);
-      swap(context, 'F34');
+      getAdvice(context, replace: true);
     }),
   ]);
 }

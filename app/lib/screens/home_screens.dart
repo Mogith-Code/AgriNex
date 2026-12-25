@@ -2,8 +2,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../kit/chart.dart';
 import '../kit/kit.dart';
+import '../services/account.dart' show dayName;
 import '../services/app_state.dart';
 import '../services/models.dart';
+import 'setup_screens.dart' show addDevice;
 
 /// F19–F28: home, live monitoring, watering and device.
 final Map<String, WidgetBuilder> homeScreens = {
@@ -50,11 +52,11 @@ Future<bool> tell(BuildContext context, Future<CommandResult> command, {String? 
 
 Widget _header(BuildContext context) => LargeTitle(
       'Good morning, ${app.firstName}',
-      right: Transform.translate(offset: const Offset(8, 0), child: IconAction(Ic.bell, 'Notifications', badge: app.notificationsRead ? null : '3', onTap: () => open(context, 'F57'))),
+      right: Transform.translate(offset: const Offset(8, 0), child: IconAction(Ic.bell, 'Notifications', badge: app.newNotices == 0 ? null : '${app.newNotices}', onTap: () => open(context, 'F57'))),
       child: Row(children: [
         const LogoMark(size: 28),
         hgap(8),
-        Expanded(child: Text('Thursday, 22 October', style: T.sub.ink2)),
+        Expanded(child: Text(dayName(app.now()), style: T.sub.ink2)),
         Transform.translate(offset: const Offset(8, 0), child: TextAction('Field 1', style: T.sub, icon: Ic.chevron, onTap: () => pickField(context))),
       ]),
     );
@@ -182,7 +184,7 @@ Widget _homeNoDevice(BuildContext context) => AppScreen(nav: _header(context), t
           gap(24),
           Button('Add a soil report', icon: Ic.report, onTap: () => open(context, 'F30')),
           gap(12),
-          Button('Get a device', kind: Btn.secondary, icon: Ic.wifi, onTap: () => open(context, 'F15')),
+          Button('Get a device', kind: Btn.secondary, icon: Ic.wifi, onTap: () => addDevice(context)),
         ]),
       ),
       const SectionTitle('Farm tools'),
@@ -429,7 +431,7 @@ class _WateringState extends State<_Watering> {
       return AppScreen(nav: const LargeTitle('Smart watering'), tabBar: const AppTabBar(2), center: true, children: [
         const Hero2(Ic.lock, 'Needs a device', tone: Tone.info, text: 'Connect an AgriNex device to water your field automatically.'),
         gap(24),
-        Button('Get a device', icon: Ic.wifi, onTap: () => open(context, 'F15')),
+        Button('Get a device', icon: Ic.wifi, onTap: () => addDevice(context)),
       ]);
     }
     final v = _drag ?? RangeValues(r.target.$1.toDouble(), r.target.$2.toDouble());

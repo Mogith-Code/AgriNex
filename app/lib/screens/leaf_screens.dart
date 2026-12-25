@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../kit/kit.dart';
+import '../services/account.dart' hide clockTime, sameDay;
 import '../services/app_state.dart';
+import '../services/share.dart';
 import '../services/dummy_data.dart';
 import '../services/models.dart';
 import 'analysing.dart';
@@ -26,10 +28,13 @@ final Map<String, WidgetBuilder> leafScreens = {
 (Tone, Ic?) _scanTone(String s) => switch (s) { 'Watching' => (Tone.warn, Ic.eye), 'Expert reviewing' => (Tone.info, null), 'Answered' => (Tone.good, Ic.user), _ => (Tone.good, null) };
 
 /// Free plan: 5 scans a month.
-void _scan(BuildContext context, String next) => open(context, !app.unlimitedScans && app.freeScansUsed >= 5 ? 'F56' : next);
+/// 1 November
+String _reset() => dayName(nextMonth(app.now())).split(', ').last;
+
+void _scan(BuildContext context, String next) => open(context, app.scansLeft ? next : 'F56');
 
 Future<void> _gallery(BuildContext context) async {
-  if (!app.unlimitedScans && app.freeScansUsed >= 5) return open(context, 'F56');
+  if (!app.scansLeft) return open(context, 'F56');
   const own = 'Choose from my photos';
   const samples = {'Sample 1 · brown patches': Img.late, 'Sample 2 · dark ringed spots': Img.early, 'Sample 3 · green leaf': Img.healthy};
   // Samples only make sense while there is no trained model.
@@ -131,7 +136,7 @@ Widget _home(BuildContext context) {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(free ? '${app.freeScansLeft()} free scans left' : 'Unlimited scans', style: T.headline),
-            Text(free ? 'Resets on 1 November' : 'Included in ${app.plan} · ${app.scans.length} scans this month', style: T.foot.ink2),
+            Text(free ? 'Resets on ${_reset()}' : 'Included in ${app.plan} · ${app.scans.length} scans this month', style: T.foot.ink2),
           ]),
         ),
       ]),
@@ -319,7 +324,7 @@ Widget _disease(BuildContext context) {
     gap(12),
     Button('Ask an expert', kind: Btn.secondary, icon: Ic.user, onTap: () => _ask(context)),
     gap(12),
-    Button('Share', kind: Btn.text, icon: Ic.share, onTap: () => toast(context, 'Sharing comes in a later phase')),
+    Button('Share', kind: Btn.text, icon: Ic.share, onTap: () => share(context, () => shareText('AgriNex Leaf Doctor: ${r.name}, ${r.confidence}% confidence${r.source == 'trained' ? '' : ' (demo result)'}.\nWhat to do now:\n${(_steps[r.name] ?? _general).map((x) => '- $x').join('\n')}'))),
   ]);
 }
 
@@ -374,6 +379,15 @@ Widget _unsure(BuildContext context) {
       const Note('An agriculture expert can check your photo and send a clear answer.', icon: Ic.user),
     ],
   );
+}
+
+/// The share menu may be missing, for example in some browsers.
+Future<void> share(BuildContext context, Future<void> Function() go) async {
+  try {
+    await go();
+  } catch (_) {
+    if (context.mounted) toast(context, 'Sharing did not open on this phone.');
+  }
 }
 
 var _asking = false;
@@ -532,7 +546,7 @@ class _HistoryState extends State<_History> {
 }
 
 Widget _limit(BuildContext context) => AppScreen(nav: const NavBar(title: 'Leaf Doctor'), center: true, children: [
-      const Hero2(Ic.camera, "You've used 5 of 5 free scans this month", tone: Tone.warn, text: 'Free scans reset on 1 November.'),
+      Hero2(Ic.camera, "You've used ${freeScansPerMonth - app.freeScansLeft()} of $freeScansPerMonth free scans this month", tone: Tone.warn, text: 'Free scans reset on ${_reset()}.'),
       gap(24),
       AppCard(
         selected: true,

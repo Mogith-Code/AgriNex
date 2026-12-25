@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../kit/kit.dart';
 import '../services/http_crops.dart' show ApiException;
+import '../services/account.dart';
 import '../services/app_state.dart';
 import '../services/dummy_data.dart';
 import '../services/dummy_services.dart';
 import '../services/models.dart';
+import 'crop_screens.dart' show num1;
 import 'home_screens.dart' show lastSeenText;
 
 /// F01–F18: splash, onboarding, sign-in, profile, plan, payment and device link.
@@ -51,7 +53,7 @@ class _SplashState extends State<_Splash> {
   void initState() {
     super.initState();
     _t = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted) swap(context, 'F02');
+      if (mounted) app.signedIn ? reset(context, app.homeScreen) : swap(context, 'F02');
     });
   }
 
@@ -173,6 +175,11 @@ class _RegisterState extends State<_Register> {
         app.phone = _phone;
         app.codeError = false;
       });
+      if (app.services.auth.verifiedByPhone) {
+        final role = await app.services.auth.verify(_phone, '');
+        if (mounted) _entered(context, role, newAccount: true);
+        return;
+      }
       codeSentToast(context);
       open(context, 'F06');
     } catch (e) {
@@ -204,6 +211,16 @@ class _RegisterState extends State<_Register> {
           ])),
         ],
       );
+}
+
+/// Opens the right screen after the code was correct.
+void _entered(BuildContext context, Role? role, {bool newAccount = false}) {
+  if (role == null || !context.mounted) return;
+  final known = app.enter(role, app.phone);
+  if (role == Role.officer) return reset(context, 'O04');
+  if (known && !newAccount) return reset(context, app.homeScreen);
+  app.update(() => app.settingUp = true);
+  reset(context, 'F09');
 }
 
 /// Counts down from 45 seconds, then lets the person ask for a new code.
@@ -273,11 +290,7 @@ class _VerifyPhoneState extends State<_VerifyPhone> {
       final role = await app.services.auth.verify(app.phone, _code);
       if (!mounted) return;
       if (role == null) return setState(() => _error = true);
-      app.update(() {
-        app.signedIn = true;
-        app.role = Role.farmer;
-      });
-      open(context, 'F09');
+      _entered(context, role, newAccount: true);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -325,7 +338,9 @@ class _SignInState extends State<SignIn> {
     if (!validPhone(_phone)) return setState(() => _phoneError = 'Enter a mobile number like 77 123 4567');
     try {
       await app.services.auth.sendCode(_phone);
-      if (mounted) codeSentToast(context);
+      if (!mounted) return;
+      if (app.services.auth.verifiedByPhone) return await _signIn();
+      codeSentToast(context);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     }
@@ -333,19 +348,15 @@ class _SignInState extends State<SignIn> {
 
   Future<void> _signIn() async {
     if (!validPhone(_phone)) return setState(() => _phoneError = 'Enter a mobile number like 77 123 4567');
-    if (_code.length < 6) return setState(() => _codeError = 'Enter the 6-digit code we sent you');
+    if (_code.length < 6 && !app.services.auth.verifiedByPhone) return setState(() => _codeError = 'Enter the 6-digit code we sent you');
     setState(() => _busy = true);
     try {
       final role = await app.services.auth.verify(_phone, _code);
       if (!mounted) return;
       if (role == null) return setState(() => _codeError = 'Wrong code, try again');
       if (widget.officer && role != Role.officer) return setState(() => _phoneError = 'This number is not an approved soil officer');
-      app.update(() {
-        app.signedIn = true;
-        app.role = role;
-        app.phone = _phone;
-      });
-      reset(context, role == Role.officer ? 'O04' : (app.hasDevice ? 'F19' : 'F20'));
+      app.phone = _phone;
+      _entered(context, role);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -395,7 +406,10 @@ Widget _profile(BuildContext context) => AppScreen(
       pinned: [
         Button('Continue', onTap: () {
           if (app.name.trim().isEmpty) return toast(context, 'Please enter your name');
-          open(context, 'F10');
+          if (app.landAcres <= 0 || app.landAcres > 1000) return toast(context, 'Please enter your land size in acres');
+          app.update(() {});
+          // From "Edit" on the profile there is no setup to continue.
+          app.settingUp || !app.signedIn ? open(context, 'F10') : goBack(context);
         }),
       ],
       children: [
@@ -406,7 +420,8 @@ Widget _profile(BuildContext context) => AppScreen(
           if (d != null) app.update(() => app.district = d);
         }),
         gap(16),
-        const Field('Land size', value: '1.2 acres', help: 'Field 1 (1 acre) and Home garden (0.2 acre)'),
+        // The sample farmer has two fields. A new farmer starts with one.
+        if (app.demo) const Field('Land size', value: '1.2 acres', help: 'Field 1 (1 acre) and Home garden (0.2 acre)') else Field('Land size', value: num1(app.landAcres), unit: 'acres', number: true, onChanged: (v) => app.landAcres = double.tryParse(v.trim()) ?? 0),
         gap(16),
         Text('Main crops', style: T.foot),
         gap(8),
@@ -471,7 +486,6 @@ Widget _choosePlan(BuildContext context) => AppScreen(
 /// Free needs no payment. Paid plans go to the payment screen.
 void startPlan(BuildContext context, String after) {
   if (planNamed(app.chosenPlan).price == 0) {
-    app.update(() => app.plan = 'Free');
     open(context, after);
   } else {
     open(context, 'F11');
@@ -506,18 +520,17 @@ class _Payment extends StatefulWidget {
 
 class _PaymentState extends State<_Payment> {
   bool _busy = false;
+  @override
+  void dispose() {
+    app.services.payments.stopWaiting();
+    super.dispose();
+  }
+
   Future<void> _pay() async {
     setState(() => _busy = true);
     try {
-      final r = await app.services.payments.pay(item: app.chosenPlan, amount: app.payAmount, method: app.payMethod);
-      if (!mounted) return;
-      if (r.ok) {
-        app.update(() {
-          app.plan = app.chosenPlan;
-          app.receipt = r.receipt;
-        });
-      }
-      open(context, r.ok ? 'F12' : 'F13');
+      final ok = await app.pay();
+      if (mounted) open(context, ok ? 'F12' : 'F13');
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -528,12 +541,16 @@ class _PaymentState extends State<_Payment> {
   @override
   Widget build(BuildContext context) => AppScreen(
         nav: const NavBar(title: 'Payment'),
-        pinned: [Button('Pay ${money(app.payAmount)}', onTap: _pay, busy: _busy)],
+        pinned: [
+          Button('Pay ${money(app.payAmount)}', onTap: _pay, busy: _busy),
+          if (_busy && app.services.payments.opensPage) Button('Stop waiting', kind: Btn.text, onTap: app.services.payments.stopWaiting),
+        ],
         children: [
           Group(header: 'Order summary', children: [
             KV('', money(app.payAmount), keyWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(app.chosenPlan, style: T.headline), Text(app.yearly ? 'Yearly plan' : 'Monthly plan', style: T.foot.ink2)])),
             KV('Total', money(app.payAmount), valueStyle: T.title3),
           ]),
+          if (_busy && app.services.payments.opensPage) ...[gap(16), const Note('Pay on the PayHere page, then come back to the app.')],
           const SectionTitle('Payment method'),
           ...spaced([
             for (final (icon, name, text) in const [(Ic.card, 'Card', 'Visa or Mastercard'), (Ic.smartphone, 'Mobile wallet', 'Pay with your phone')])
@@ -562,15 +579,16 @@ class _PaymentState extends State<_Payment> {
 Widget _paymentOk(BuildContext context) => AppScreen(center: true, children: [
       Hero2(Ic.check, 'Payment successful', text: 'Your ${app.plan} plan is active.'),
       gap(24),
-      Group(header: 'Receipt', children: [KV('Receipt number', app.receipt), const KV('Date', 'Monday, 19 October 2026'), KV('Amount', money(app.payAmount))]),
+      Group(header: 'Receipt', children: [KV('Receipt number', app.receipt?.receipt ?? '–'), KV('Date', app.receipt == null ? '–' : fullDate(app.receipt!.at)), KV('Amount', money(app.receipt?.amount ?? app.payAmount))]),
       gap(24),
-      Button('Continue', onTap: () => reset(context, 'F14')),
+      // After setup a farmer only needs the device steps when Smart Farm is new.
+      Button('Continue', onTap: () => app.settingUp || !app.signedIn || (app.plan == 'Smart Farm' && !app.hasDevice) ? reset(context, 'F14') : reset(context, 'F60')),
     ]);
 
 Widget _paymentFailed(BuildContext context) => AppScreen(nav: const NavBar(title: 'Payment'), center: true, children: [
-      const Hero2(Ic.close, 'Payment failed', tone: Tone.danger, text: 'Your payment did not go through. No money was taken.'),
+      Hero2(Ic.close, 'Payment failed', tone: Tone.danger, text: app.payError.contains('No answer') ? 'We do not know yet if your payment went through.' : 'Your payment did not go through. No money was taken.'),
       gap(24),
-      const Note('Try again or use another payment method.', tone: NoteTone.warn, icon: Ic.alert, title: 'Card was declined'),
+      Note(app.payError.contains('No answer') ? 'Look at your payment history in a few minutes before you pay again.' : 'Try again or use another payment method.', tone: NoteTone.warn, icon: Ic.alert, title: app.payError.isEmpty ? 'Card was declined' : app.payError),
       gap(24),
       Button('Retry payment', onTap: () {
         // The demo wallet always fails, so a retry uses the card.
@@ -586,18 +604,29 @@ Widget _choosePath(BuildContext context) => AppScreen(nav: const NavBar(title: '
       gap(8),
       Text('Choose how you will send soil data.', style: T.body.ink2),
       gap(24),
-      Choice(Ic.wifi, 'Yes, connect my device', 'Scan the QR code and see live field data.', active: true, chevron: true, onTap: () => open(context, 'F15')),
+      Choice(Ic.wifi, 'Yes, connect my device', 'Scan the QR code and see live field data.', active: true, chevron: true, onTap: () => addDevice(context)),
       gap(12),
       Choice(Ic.report, "No, I'll use a soil test report", 'Upload a report from a soil officer.', chevron: true, onTap: () {
         app.update(() {
           app.hasDevice = false;
           app.useReport = true;
+          app.settingUp = false;
         });
         reset(context, 'F20');
       }),
       gap(24),
       Text('You can add a device later.', style: T.foot.ink2, textAlign: TextAlign.center),
     ]);
+
+/// The rented device is part of Smart Farm.
+Future<void> addDevice(BuildContext context) async {
+  app.addingField = false;
+  if (app.plan == 'Smart Farm') return open(context, 'F15');
+  final yes = await confirm(context, title: 'Smart Farm plan needed', message: 'The field device is part of Smart Farm, ${money(planNamed('Smart Farm').price)} a month.', cancel: 'Not now', ok: 'See plan');
+  if (!yes || !context.mounted) return;
+  app.update(() => app.chosenPlan = 'Smart Farm');
+  open(context, 'F61');
+}
 
 /// The scanner needs a phone. In a browser the frame is tapped.
 final bool _realQr = !AppConfig.dummyCamera && !kIsWeb;
@@ -786,8 +815,15 @@ Widget _nameField(BuildContext context) => AppScreen(
       pinned: [
         Button('Save field', onTap: () {
           if (app.fieldName.trim().isEmpty) return toast(context, 'Please enter a field name');
+          if (app.addingField) {
+            // One field for now. A list of fields needs the database.
+            app.addingField = false;
+            toast(context, 'More fields can be saved when the database is connected');
+            return goBack(context);
+          }
           app.update(() {
             app.hasDevice = true;
+            app.settingUp = false;
             app.useReport = false;
           });
           open(context, 'F18');
