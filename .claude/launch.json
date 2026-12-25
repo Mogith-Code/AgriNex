@@ -1,0 +1,61 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8101",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "app/build/web"
+      ],
+      "port": 8101
+    },
+    {
+      "name": "admin",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8102",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "admin/build/web"
+      ],
+      "port": 8102
+    },
+    {
+      "name": "app-tests",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8103",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "app/build/webtest"
+      ],
+      "port": 8103
+    },
+    {
+      "name": "admin-tests",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8104",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "admin/build/webtest"
+      ],
+      "port": 8104
+    }
+  ]
+}

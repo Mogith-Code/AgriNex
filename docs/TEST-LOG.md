@@ -1,0 +1,48 @@
+# Test log
+
+## Phase 1 – Foundations (25 December 2026)
+
+| Check | Result |
+|---|---|
+| `flutter analyze` on app and admin | No issues |
+| App tests | 286 passed |
+| Admin tests | 46 passed |
+| Layout: 85 phone screens at 440×956, 360×640 and 390×844 with 130 % text | No overflow |
+| Layout: 13 admin screens at 1280, 1440 and 1920 wide | No overflow |
+| Text compared with Figma, 98 frames | 2,579 of 2,670 texts match. The rest are listed below |
+| `USE_DUMMY=false` | Private screens go to sign-in in both apps |
+
+The tests ran in Chrome, because Windows security on the build PC blocks `flutter_tester.exe`.
+
+### Not tested yet
+
+- On an Android phone or emulator, and no APK was built. The Android SDK licences are not accepted on this PC.
+- On an iPhone. That needs a Mac with Xcode.
+- The Firebase rules. Only the JSON files were checked for correct format. They must be tested in the Firebase emulator before real data is used.
+
+### What is real and what is sample
+
+| Real | Sample or simulated |
+|---|---|
+| Screens, navigation, form checks | All people, fields, payments, alerts and charts |
+| Watering rules in Dart (40–60 %, 20 min run, 10 min rest) | Device readings and pump |
+| Plan prices, yearly price, booking fee | Payments |
+| Free plan limit of 5 leaf scans | Sign-in code |
+| | Crop advice and leaf results (tagged "Demo result"), camera, QR scan, report photo reading |
+
+### Differences from Figma, on purpose
+
+- F08: "I am a soil officer" link added. Figma has no way from the farmer app to O02.
+- F37: "Make a rotation plan" button added. Figma has no link to F38.
+- F62: "Invite member" button is in the Figma Make version, not in the Figma frame.
+- O13: "Sign out" added.
+- F35: shows device readings without nitrogen. Figma shows the same soil report card on F35 and F36.
+- F56: the label "Shown to Free plan users" is a design note, so it is left out.
+- "Demo result", "Demo mode" and "Sample data" labels added, as the brief asks.
+- A08: the certificate says it is a sample, instead of showing a made-up certificate number.
+- A09, A11: the text boxes save plain text, so Bold, Italic and numbered list buttons are left out.
+
+### To do later
+
+- Free plan: 1 crop advice per season is not limited yet (Phase 5).
+- One officer can have one booking per field in the current rules. Repeat bookings need a new ID format (Phase 6).

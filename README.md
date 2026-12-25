@@ -1,0 +1,65 @@
+# AgriNex
+
+Smart crop advice, watering and leaf checks for farmers in Sri Lanka. The full build brief is in [CLAUDE.md](CLAUDE.md).
+
+| Folder | What it is |
+|---|---|
+| `app` | Phone app for farmers and soil officers (Flutter, Android and iPhone) |
+| `admin` | Admin panel (Flutter Web) |
+| `packages/agrinex_ui` | Colours, text styles, icons, logo and the dummy/real switches, shared by both apps |
+| `firebase` | Security rules and indexes |
+| `tool` | Test runner for the browser and the Figma design check |
+| `docs` | [Test log](docs/TEST-LOG.md) |
+| `backend`, `ml`, `firmware` | Empty for now, built in later phases |
+
+## Run it
+
+```powershell
+cd app
+flutter pub get
+flutter run
+```
+
+Same for `admin`, with `flutter run -d chrome`.
+In a browser you can open any screen by its Figma ID, for example `/#/F19` or `/#/A03`.
+
+Demo sign-in: any number like `77 123 4567` and the code `123456`. For the soil officer use `71 234 5678`.
+Demo payment: Card works, Mobile wallet fails, so both result screens can be shown.
+
+## Dummy or real
+
+`true` = dummy data, `false` = the real service. Everything is `true` by default.
+
+| Switch | Controls |
+|---|---|
+| `USE_DUMMY` | All of the ones below at once |
+| `DUMMY_AUTH` | Sign-in (Firebase phone code) |
+| `DUMMY_PAYMENTS` | PayHere |
+| `DUMMY_DATA` | Database records |
+| `DUMMY_DEVICE` | Field device readings and pump |
+| `DUMMY_MODELS` | Crop advice and Leaf Doctor |
+
+```powershell
+flutter run --dart-define=DUMMY_AUTH=false
+```
+
+The real services are not connected yet. A switch set to `false` now shows a "not connected" message, never made-up data.
+
+## Tests
+
+```powershell
+flutter test
+```
+
+If Windows blocks `flutter_tester.exe`, run the same tests in Chrome:
+
+```powershell
+flutter build web --debug --no-web-resources-cdn -t test/all_tests.dart -o build/webtest
+python ../tool/web_run.py build/webtest
+```
+
+`tool/design_check/compare.py` compares the text, size and weight on every screen with the Figma frames.
+
+## Secrets
+
+Never commit `.env`, service account keys or the PayHere secret. `.gitignore` already blocks the usual file names.
