@@ -175,7 +175,7 @@ class _DashboardState extends State<Dashboard> {
 
   @override
   Widget build(BuildContext context) {
-    if (admin.live) return const LiveDashboard();
+    if (admin.live) return LiveDashboard();
     final year = _range == 'Last 12 months';
     return Shell(active: 'Dashboard', title: 'Dashboard', subtitle: 'Sri Lanka overview · Updated 5 minutes ago', children: [
       const Cols(space: 16, [

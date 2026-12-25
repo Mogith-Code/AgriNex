@@ -107,7 +107,7 @@ class Shell extends StatelessWidget {
                       ]),
                       gap(24),
                       if (admin.failed) ...[Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.warnBg, borderRadius: BorderRadius.circular(12)), child: Text('Could not reach the server. ${admin.loaded ? 'This is the last data we have.' : ''} Trying again…', style: T.small.c(C.warnFg))), gap(16)],
-                      ...children,
+                      if (admin.live && !admin.loaded && !admin.failed && (sample ?? true)) Panel(child: Text('Loading…', style: T.small.ink2)) else ...children,
                     ]),
                   ),
                 ),
@@ -196,7 +196,7 @@ class Shell extends StatelessWidget {
               decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle),
               child: Stack(alignment: Alignment.center, children: [
                 const AppIcon(Ic.bell, size: 20),
-                Positioned(right: 0, top: 0, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: C.danger, shape: BoxShape.circle, border: Border.all(color: C.white, width: 2)))),
+                if (!admin.live || admin.scansWaiting > 0) Positioned(right: 0, top: 0, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: C.danger, shape: BoxShape.circle, border: Border.all(color: C.white, width: 2)))),
               ]),
             ),
           ),
@@ -289,8 +289,11 @@ class PanelTitle extends StatelessWidget {
 }
 
 class Kpi extends StatelessWidget {
-  const Kpi(this.icon, this.label, this.value, this.detail, this.bg, this.fg, {super.key});
+  const Kpi(this.icon, this.label, this.value, this.detail, this.bg, this.fg, {super.key, this.trend = true});
   final Ic icon;
+
+  /// Shows the up arrow. False when [detail] is only a count.
+  final bool trend;
   final String label, value, detail;
   final Color bg, fg;
   @override
@@ -299,9 +302,8 @@ class Kpi extends StatelessWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)), child: AppIcon(icon, size: 22, color: fg)),
             const Spacer(),
-            const AppIcon(Ic.up, size: 14, color: C.mid),
-            hgap(4),
-            Text(detail, style: T.caption.c(C.mid)),
+            if (trend) ...[const AppIcon(Ic.up, size: 14, color: C.mid), hgap(4)],
+            Text(detail, style: T.caption.c(trend ? C.mid : C.ink2)),
           ]),
           gap(16),
           Text(value, style: T.display, maxLines: 1),

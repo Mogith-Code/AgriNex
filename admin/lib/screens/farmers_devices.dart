@@ -178,7 +178,7 @@ class _DevicesState extends State<Devices> {
         decoration: BoxDecoration(color: on ? C.white : null, borderRadius: BorderRadius.circular(9)),
         child: Hit(radius: 9, onTap: tap, child: Container(height: 36, padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [AppIcon(i, size: 16), hgap(8), Text(t, style: on ? T.small : T.small)]))));
     return Shell(active: 'Devices', title: 'Devices', subtitle: admin.live ? '${admin.devices.length} devices · ${admin.devices.where((d) => d.status == 'Online').length} online' : '112 devices · 104 online · 8 need attention', children: [
-      if (admin.live) const LiveDeviceKpis() else const Cols(space: 16, [
+      if (admin.live) LiveDeviceKpis() else const Cols(space: 16, [
         Kpi(Ic.wifi, 'Online now', '104', '92.9%', C.goodBg, C.mid),
         Kpi(Ic.alert, 'Offline devices', '8', '3 new today', C.warnBg, C.warnFg),
         Kpi(Ic.settings, 'Firmware current', '98', '14 to update', C.infoBg, C.teal),
@@ -261,7 +261,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
       child: Hit(onTap: () => _remote(t), child: Container(height: 62, padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [AppIcon(i), hgap(8), Text(t, style: T.small)]))));
 
   @override
-  Widget build(BuildContext context) => admin.live ? const LiveDevice() : Shell(active: 'Devices', title: 'AGX-2041 · Field 1', subtitle: 'Mogith Chandrakumar · Nuwara Eliya · Last reading 2 minutes ago', children: [
+  Widget build(BuildContext context) => admin.live ? LiveDevice() : Shell(active: 'Devices', title: 'AGX-2041 · Field 1', subtitle: 'Mogith Chandrakumar · Nuwara Eliya · Last reading 2 minutes ago', children: [
         Row(children: [
           const StatusChip('Online'),
           hgap(12),

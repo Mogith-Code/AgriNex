@@ -41,7 +41,7 @@ class _PlansPaymentsState extends State<PlansPayments> {
               ),
           ]),
           gap(20),
-          if (admin.live) const LiveRevenue() else Cols(flex: const [13, 10], [
+          if (admin.live) LiveRevenue() else Cols(flex: const [13, 10], [
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const PanelTitle('Monthly revenue', 'By subscription plan · LKR', right: Drop('Last 6 months', ['Last 6 months'], height: 36)),

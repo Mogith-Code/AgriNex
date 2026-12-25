@@ -1,9 +1,12 @@
+// ignore_for_file: prefer_const_constructors_in_immutables
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../kit.dart';
 
 /* The parts of the admin panel that look different with real records:
-   the design's charts need months of history, so real pages show only what the server knows. */
+   the design's charts need months of history, so real pages show only what the server knows.
+   Widgets that read `admin` directly have no const constructor: a const widget would not
+   redraw when new data comes in. */
 
 const _plans = [('Soil Report', C.teal), ('Free', C.line), ('Smart Farm', C.forest), ('Farmer Group', C.lime)];
 
@@ -35,7 +38,7 @@ class _Bar extends StatelessWidget {
 }
 
 class LiveDashboard extends StatelessWidget {
-  const LiveDashboard({super.key});
+  LiveDashboard({super.key});
   @override
   Widget build(BuildContext context) {
     final f = admin.farmers, online = admin.devices.where((d) => d.status == 'Online').length, pending = admin.applications.where((a) => a.status == 'Pending approval').length;
@@ -47,10 +50,10 @@ class LiveDashboard extends StatelessWidget {
     int on(String plan) => f.where((x) => x.plan == plan).length;
     return Shell(active: 'Dashboard', title: 'Dashboard', subtitle: 'Sri Lanka overview', children: [
       Cols(space: 16, [
-        Kpi(Ic.user, 'Registered farmers', thousands(f.length), '${f.where((x) => x.account == 'Suspended').length} suspended', C.goodBg, C.mid),
-        Kpi(Ic.wifi, 'Devices', '${admin.devices.length}', admin.readings == null ? 'No live data' : '$online online', C.infoBg, C.teal),
-        Kpi(Ic.money, 'Paid this month', lkr(_paid.fold(0, (a, p) => a + p.amount)), '${_paid.length} payments', const Color(0xFFF0F7DE), C.forest),
-        Kpi(Ic.star, 'Officer applications', '$pending', 'waiting', C.warnBg, C.warnFg),
+        Kpi(Ic.user, 'Registered farmers', thousands(f.length), '${f.where((x) => x.account == 'Suspended').length} suspended', C.goodBg, C.mid, trend: false),
+        Kpi(Ic.wifi, 'Devices', '${admin.devices.length}', admin.readings == null ? 'No live data' : '$online online', C.infoBg, C.teal, trend: false),
+        Kpi(Ic.money, 'Paid this month', lkr(_paid.fold(0, (a, p) => a + p.amount)), '${_paid.length} payments', const Color(0xFFF0F7DE), C.forest, trend: false),
+        Kpi(Ic.star, 'Officer applications', '$pending', 'waiting', C.warnBg, C.warnFg, trend: false),
       ]),
       gap(20),
       Cols([
@@ -141,22 +144,22 @@ class _LiveFarmerState extends State<LiveFarmer> {
 }
 
 class LiveDeviceKpis extends StatelessWidget {
-  const LiveDeviceKpis({super.key});
+  LiveDeviceKpis({super.key});
   @override
   Widget build(BuildContext context) {
     final d = admin.devices, on = d.where((x) => x.status == 'Online').length, faults = admin.readings?.values.where((r) => r.online && r.fault).length ?? 0;
     final known = admin.readings != null;
     return Cols(space: 16, [
-      Kpi(Ic.wifi, 'Online now', known ? '$on' : '–', known && d.isNotEmpty ? '${(on * 100 / d.length).round()}%' : 'No live data', C.goodBg, C.mid),
-      Kpi(Ic.alert, 'Offline devices', known ? '${d.length - on}' : '–', known ? 'of ${d.length}' : 'No live data', C.warnBg, C.warnFg),
-      Kpi(Ic.settings, 'Sensor faults', known ? '$faults' : '–', 'watering paused', C.infoBg, C.teal),
+      Kpi(Ic.wifi, 'Online now', known ? '$on' : '–', known && d.isNotEmpty ? '${(on * 100 / d.length).round()}%' : 'No live data', C.goodBg, C.mid, trend: false),
+      Kpi(Ic.alert, 'Offline devices', known ? '${d.length - on}' : '–', known ? 'of ${d.length}' : 'No live data', C.warnBg, C.warnFg, trend: false),
+      Kpi(Ic.settings, 'Sensor faults', known ? '$faults' : '–', 'watering paused', C.infoBg, C.teal, trend: false),
     ]);
   }
 }
 
 /// A07 with the newest reading of a real device.
 class LiveDevice extends StatelessWidget {
-  const LiveDevice({super.key});
+  LiveDevice({super.key});
   @override
   Widget build(BuildContext context) {
     final asked = admin.openDevice, d = admin.devices.where((x) => asked == null || x.id == asked.id).firstOrNull ?? asked;
@@ -214,7 +217,7 @@ class _CertificatePhotoState extends State<CertificatePhoto> {
 }
 
 class LiveRevenue extends StatelessWidget {
-  const LiveRevenue({super.key});
+  LiveRevenue({super.key});
   @override
   Widget build(BuildContext context) {
     int sum(String plan) => _paid.where((p) => p.plan == plan).fold(0, (a, p) => a + p.amount);

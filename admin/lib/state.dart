@@ -34,8 +34,9 @@ class Application {
 }
 
 class ActiveOfficer {
-  const ActiveOfficer(this.name, this.areas, this.rating, this.visits, this.earnings);
+  const ActiveOfficer(this.name, this.areas, this.rating, this.visits, this.earnings, {this.sample = false});
   final String name, areas, rating, visits, earnings;
+  final bool sample;
 }
 
 class ReviewScan {
@@ -125,7 +126,7 @@ class AdminState extends ChangeNotifier {
         put(applications, d.officers);
         put(activeOfficers, [
           for (final o in d.officers)
-            if (o.status == 'Active') ActiveOfficer(o.name, o.areas, o.rating == null ? 'New' : '${o.rating} (${o.reviews})', '${o.visits}', lkr(o.earnings)),
+            if (o.status == 'Active') ActiveOfficer(o.name, o.areas, o.rating == null ? 'New' : '${o.rating} (${o.reviews})', '${o.visits}', lkr(o.earnings), sample: o.sample),
         ]);
         put(payments, d.payments);
         // The same objects stay, because one can be open in the editor.

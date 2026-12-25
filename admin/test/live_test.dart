@@ -80,6 +80,21 @@ void main() {
     expect([agoText(const Duration(seconds: 5)), agoText(const Duration(minutes: 5)), agoText(const Duration(hours: 30))], ['Just now', '5 min ago', '1 day ago']);
   });
 
+  testWidgets('pages opened directly redraw when the data comes', (tester) async {
+    Finder kpi(String label, String value) => find.descendant(of: find.widgetWithText(Kpi, label), matching: find.text(value));
+    await show(tester, 'A03');
+    expect(kpi('Registered farmers', '2'), findsOneWidget);
+    expect(kpi('Officer applications', '1'), findsOneWidget);
+    await show(tester, 'A06');
+    expect(kpi('Online now', '1'), findsOneWidget);
+    await show(tester, 'A07');
+    expect(find.text('47%'), findsOneWidget);
+    server.data['payments']!.add({'id': 'p1', 'uid': 'f1', 'farmer': 'Test Farmer', 'plan': 'Smart Farm', 'amount': 1500, 'status': 'paid', 'payhereRef': 'X', 'at': DateTime.now().toUtc().toIso8601String()});
+    await show(tester, 'A10');
+    expect(find.text('LKR 1,500'), findsNWidgets(3), reason: 'table row, plan and total');
+    await done(tester);
+  });
+
   testWidgets('suspend a farmer after a question', (tester) async {
     await show(tester, 'A04');
     expect(find.text('Sample'), findsOneWidget);

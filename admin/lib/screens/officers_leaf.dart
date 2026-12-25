@@ -72,7 +72,7 @@ class _OfficersState extends State<Officers> {
             Grid(const ['Officer', 'Areas served', 'Rating', 'Visits completed', 'Earnings this month', 'Status'], pad: 20, flex: const [18, 20, 11, 13, 15, 11], [
               for (final o in admin.activeOfficers)
                 [
-                  cell(o.name, bold: true),
+                  admin.live ? personCell(o.name, o.sample) : cell(o.name, bold: true),
                   cell(o.areas),
                   Row(children: [const AppIcon(Ic.star, size: 14, color: C.warn, filled: true), hgap(4), cell(o.rating, color: C.warnFg)]),
                   cell(o.visits),
