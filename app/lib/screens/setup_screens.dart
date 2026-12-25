@@ -5,6 +5,7 @@ import '../services/app_state.dart';
 import '../services/dummy_data.dart';
 import '../services/dummy_services.dart';
 import '../services/models.dart';
+import 'home_screens.dart' show lastSeenText;
 
 /// F01–F18: splash, onboarding, sign-in, profile, plan, payment and device link.
 final Map<String, WidgetBuilder> setupScreens = {
@@ -623,7 +624,7 @@ Widget _scanQr(BuildContext context) => AppScreen(
         Text('Scan the QR code on your AgriNex device', style: T.title2.c(C.white), textAlign: TextAlign.center),
         gap(8),
         Text('Hold the code inside the frame.', style: T.sub.c(white80), textAlign: TextAlign.center),
-        if (AppConfig.dummyDevice) Text('Demo mode: tap the frame to scan.', style: T.foot.c(white80), textAlign: TextAlign.center),
+        if (AppConfig.dummyDevice || AppConfig.rtdbUrl.isNotEmpty) Text('Demo mode: tap the frame to scan.', style: T.foot.c(white80), textAlign: TextAlign.center),
       ],
     );
 
@@ -651,12 +652,51 @@ class _WifiState extends State<_Wifi> {
   bool _show = true;
   int _network = 0;
   String _password = AppConfig.dummyDevice ? 'GreenField-42' : '';
-  static const _networks = [('Mogith_Home', 'Strong signal'), ('Dialog 4G', 'Good signal'), ('Farm_Office', 'Weak signal')];
+  List<(String, int)> _networks = const [];
+  bool _loading = true, _joining = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    var found = <(String, int)>[];
+    try {
+      found = await app.services.setup.networks();
+    } catch (_) {
+      // Shown below as "not found".
+    }
+    if (mounted) {
+      setState(() {
+        _networks = found;
+        _network = 0;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _connect() async {
+    if (_networks.isEmpty) return toast(context, 'Choose a network first');
+    if (_password.length < 8) return toast(context, 'The Wi-Fi password needs at least 8 characters');
+    setState(() => _joining = true);
+    var ok = false;
+    try {
+      ok = await app.services.setup.connect(_networks[_network].$1, _password);
+    } catch (_) {
+      // Same message as a wrong password.
+    }
+    if (!mounted) return;
+    setState(() => _joining = false);
+    ok ? open(context, 'F17') : toast(context, 'The device could not join this Wi-Fi. Check the password.');
+  }
+
   @override
   Widget build(BuildContext context) => AppScreen(
         nav: const NavBar(title: 'Connect to Wi-Fi'),
         steps: const StepBar(2),
-        pinned: [Button('Connect', onTap: () => _password.length < 8 ? toast(context, 'The Wi-Fi password needs at least 8 characters') : open(context, 'F17'))],
+        pinned: [Button('Connect', busy: _joining, onTap: _connect)],
         children: [
           const Align(alignment: Alignment.centerLeft, child: IconTile(Ic.wifi, tone: Tile.teal, size: 56)),
           gap(16),
@@ -664,13 +704,22 @@ class _WifiState extends State<_Wifi> {
           gap(4),
           Text('The device needs Wi-Fi to send field data.', style: T.sub.ink2),
           gap(16),
-          Group(children: [
-            for (var i = 0; i < 3; i++)
+          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: C.forest))),
+          if (!_loading && _networks.isEmpty) ...[
+            Note('Open Wi-Fi in your phone settings and join “AgriNex-${AppConfig.deviceId}”. Then come back and try again.', tone: NoteTone.warn, icon: Ic.alert, title: 'Device not found'),
+            gap(12),
+            Button('Try again', kind: Btn.secondary, onTap: () {
+              setState(() => _loading = true);
+              _load();
+            }),
+          ],
+          if (_networks.isNotEmpty) Group(children: [
+            for (var i = 0; i < _networks.length; i++)
               AppRow(
                 leading: AppIcon(Ic.wifi, size: 22, color: i == _network ? C.forest : C.ink2),
                 title: _networks[i].$1,
                 titleStyle: i == _network ? T.headline : T.body,
-                subtitle: _networks[i].$2,
+                subtitle: _networks[i].$2 > -60 ? 'Strong signal' : _networks[i].$2 > -75 ? 'Good signal' : 'Weak signal',
                 chevron: false,
                 trailing: i == _network ? const AppIcon(Ic.check, size: 20, stroke: 2.6) : null,
                 onTap: () => setState(() => _network = i),
@@ -719,13 +768,13 @@ Widget _connected(BuildContext context) {
     gap(24),
     AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('First live readings', style: T.title3), Text('AGX-2041 · Updated just now', style: T.foot.ink2)])), const Status(Tone.good, 'Online')]),
+        Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('First live readings', style: T.title3), Text('${AppConfig.deviceId} · ${app.device.isDummy ? 'Updated just now' : 'Updated ${lastSeenText()}'}', style: T.foot.ink2)])), app.device.online ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'Waiting')]),
         gap(16),
-        FieldPair(tile(Ic.droplet, 'Soil moisture', '${r.moisture.round()}%'), tile(Ic.ph, 'Soil pH', r.ph.toStringAsFixed(1))),
+        FieldPair(tile(Ic.droplet, 'Soil moisture', show(r.moisture, unit: '%')), tile(Ic.ph, 'Soil pH', show(r.ph, digits: 1))),
         gap(12),
-        FieldPair(tile(Ic.thermometer, 'Soil temp.', '${r.soilTemp.round()}°C'), tile(Ic.thermometer, 'Air temp.', '${r.airTemp.round()}°C')),
+        FieldPair(tile(Ic.thermometer, 'Soil temp.', show(r.soilTemp, unit: '°C')), tile(Ic.thermometer, 'Air temp.', show(r.airTemp, unit: '°C'))),
         gap(12),
-        tile(Ic.humidity, 'Humidity', '${r.humidity.round()}%'),
+        tile(Ic.humidity, 'Humidity', show(r.humidity, unit: '%')),
       ]),
     ),
     gap(24),

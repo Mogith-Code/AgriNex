@@ -3,6 +3,7 @@ import '../kit/kit.dart';
 import '../services/app_state.dart';
 import '../services/dummy_data.dart';
 import '../services/models.dart';
+import 'home_screens.dart' show lastSeenText;
 import 'analysing.dart';
 import 'setup_screens.dart' show cropNames;
 
@@ -45,7 +46,7 @@ Widget _start(BuildContext context) {
     ],
     children: [
       _label('Choose your soil data'),
-      Choice(Ic.wifi, 'Use my device readings', app.hasDevice ? 'Moisture ${r.moisture.round()}% · pH ${r.ph.toStringAsFixed(1)} · updated 2 min ago' : 'Needs a device',
+      Choice(Ic.wifi, 'Use my device readings', app.hasDevice ? 'Moisture ${show(r.moisture, unit: '%')} · pH ${show(r.ph, digits: 1)} · updated ${lastSeenText()}' : 'Needs a device',
           active: !useReport, onTap: () => app.hasDevice ? app.update(() => app.useReport = false) : toast(context, 'Needs a device')),
       gap(12),
       Choice(Ic.report, 'Use a soil test report', 'Add N, P, K and other lab values', active: useReport, onTap: () {
@@ -311,9 +312,9 @@ class _SoilToday extends StatelessWidget {
     final low = r.moisture < r.target.$1;
     final ph = report ? app.report.ph : r.ph;
     final items = [
-      ('pH', num1(ph), ph >= 5.5 && ph <= 7 ? 'Good' : 'Check', ph >= 5.5 && ph <= 7),
+      ('pH', ph.isNaN ? '–' : num1(ph), ph >= 5.5 && ph <= 7 ? 'Good' : 'Check', ph >= 5.5 && ph <= 7),
       if (report) ('Nitrogen', app.report.n < 20 ? 'Low' : 'Good', app.report.n < 20 ? 'Add needed' : 'Good', app.report.n >= 20),
-      if (app.hasDevice) ('Moisture', '${r.moisture.round()}%', low ? 'Low' : 'Good', !low),
+      if (app.hasDevice) ('Moisture', show(r.moisture, unit: '%'), r.moisture.isNaN ? 'No reading' : low ? 'Low' : 'Good', !low && !r.moisture.isNaN),
     ];
     return ForestCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
