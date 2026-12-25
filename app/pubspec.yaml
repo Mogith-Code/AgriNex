@@ -37,6 +37,11 @@ dependencies:
   agrinex_ui:
     path: ../packages/agrinex_ui
   http: ^1.7.0
+  camera: ^0.12.2
+  image_picker: ^1.2.4
+  image: ^4.14.0
+  mobile_scanner: ^7.5.1
+  flutter_litert: ^4.5.0
 
 dev_dependencies:
   flutter_test:
@@ -59,6 +64,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/models/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

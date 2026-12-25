@@ -71,6 +71,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>AgriNex uses the camera to check leaves and to scan the code on your device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>AgriNex opens a leaf photo that you choose.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>AgriNex connects to your field device to set up its Wi-Fi.</string>
 </dict>
