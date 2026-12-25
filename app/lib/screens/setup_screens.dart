@@ -857,7 +857,7 @@ Widget _connected(BuildContext context) {
       decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [AppIcon(i, size: 20, color: C.teal), gap(8), Text(l, style: T.foot.ink2), Text(v, style: T.title2)]));
   return AppScreen(center: true, children: [
-    const Hero2(Ic.wifi, 'Device connected: Field 1', text: 'Live field data is coming in.'),
+    Hero2(Ic.wifi, 'Device connected: ${app.fieldShort}', text: 'Live field data is coming in.'),
     gap(24),
     AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

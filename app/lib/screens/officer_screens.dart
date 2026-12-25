@@ -8,6 +8,7 @@ import '../services/leaf_photo.dart' show readPhoto;
 import '../services/models.dart';
 import 'account_screens.dart' show UnreadDot, noticesScreen;
 import 'crop_screens.dart' show SoilForm, num1;
+import 'home_screens.dart' show partOfDay;
 import 'live_parts.dart';
 import 'setup_screens.dart' show SignIn, districts, validPhone;
 
@@ -237,7 +238,7 @@ Widget _home(BuildContext context) {
           pad: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [IconTile(i, tone: t, size: 36), gap(12), SizedBox(height: 28, child: Align(alignment: Alignment.centerLeft, child: FittedBox(child: Text(v, style: v.length > 4 ? T.headline : T.title2)))), Text(l, style: T.caption.ink2)])));
   final me = app.me, now = app.now(), next = _upcoming.firstOrNull;
-  final part = !app.liveVisits || now.hour < 12 ? 'morning' : now.hour < 17 ? 'afternoon' : 'evening';
+  final part = partOfDay(now, sample: !app.liveVisits);
   return AppScreen(
     nav: LargeTitle(
       'Good $part, ${me?.name.split(' ').first ?? 'Renujaan'}',

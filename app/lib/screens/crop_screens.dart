@@ -537,7 +537,7 @@ Widget _plans(BuildContext context) {
         onTap: () => open(context, 'F38'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Field 1 · Potato plot', style: T.foot.ink2), gap(4), Text(saved == null ? 'Soil recovery plan' : '3-season rotation', style: T.title3)])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(app.fieldTitle, style: T.foot.ink2), gap(4), Text(saved == null ? 'Soil recovery plan' : '3-season rotation', style: T.title3)])),
             const Status(Tone.good, 'Active'),
           ]),
           gap(24),

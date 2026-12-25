@@ -307,7 +307,7 @@ Widget _disease(BuildContext context) {
         child: Row(children: [
           const AppIcon(Ic.humidity, color: C.infoFg),
           hgap(12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('High fungal risk in Field 1', style: T.headline), gap(4), Text(less ? 'Humidity is ${humidity.round()}%. AgriNex will reduce watering for 2 days.' : 'Humidity is ${humidity.round()}%. Turn on to reduce watering for 2 days.', style: T.foot)])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('High fungal risk in ${app.fieldShort}', style: T.headline), gap(4), Text(less ? 'Humidity is ${humidity.round()}%. AgriNex will reduce watering for 2 days.' : 'Humidity is ${humidity.round()}%. Turn on to reduce watering for 2 days.', style: T.foot)])),
           hgap(12),
           Toggle(less, label: 'Reduce watering', onChanged: (v) {
             app.update(() => app.reduceWatering = v);
@@ -423,7 +423,7 @@ Widget _sent(BuildContext context) {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Photo(app.leaf == null && app.leafBytes == null ? Img.early : app.leafImage, bytes: app.leafBytes, width: 56, height: 56, radius: 10, label: 'Leaf scan'),
           hgap(12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Potato leaf · Field 1', style: T.headline), Text(e == null ? 'Sent today at 9:41 AM' : 'Sent ${_day(e.sentAt)} at ${_clock(e.sentAt)}', style: T.foot.ink2), gap(8), const Status(Tone.info, 'Expert reviewing')])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Potato leaf · ${app.fieldShort}', style: T.headline), Text(e == null ? 'Sent today at 9:41 AM' : 'Sent ${_day(e.sentAt)} at ${_clock(e.sentAt)}', style: T.foot.ink2), gap(8), const Status(Tone.info, 'Expert reviewing')])),
         ]),
       ),
       gap(16),
@@ -461,7 +461,7 @@ Widget _realAnswer(BuildContext context, ExpertCase e, ExpertAnswer a) => AppScr
       children: [
         Text('Answer from an agriculture expert', style: T.title2),
         gap(4),
-        Text('Field 1 · Sent ${_day(e.sentAt)} · Answered ${_day(a.at)}', style: T.sub.ink2),
+        Text('${app.fieldShort} · Sent ${_day(e.sentAt)} · Answered ${_day(a.at)}', style: T.sub.ink2),
         gap(16),
         Photo(app.leafImage, bytes: app.leafBytes, width: double.infinity, height: 300, radius: 16, label: 'Your leaf photo'),
         gap(16),
@@ -520,7 +520,7 @@ class _HistoryState extends State<_History> {
       children: [
         if (_search) ...[SearchBox('Search scans', onChanged: (v) => setState(() => _q = v)), gap(12)],
         Row(children: [
-          Pill('Field 1', bg: C.forest, fg: C.white, onTap: () => pick(context, 'Choose a field', ['Field 1'])),
+          Pill(app.fieldShort, bg: C.forest, fg: C.white, onTap: () => pick(context, 'Choose a field', [app.fieldShort])),
           hgap(8),
           Pill(_status, bg: C.white, fg: C.ink, border: true, onTap: () async {
             final s = await pick(context, 'Status', ['All status', 'Watching', 'Expert reviewing', if (all.any((s) => s.status == 'Answered')) 'Answered', 'Treated']);
