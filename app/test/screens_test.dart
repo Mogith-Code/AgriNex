@@ -4,6 +4,7 @@ import 'package:app/routes.dart';
 import 'package:app/services/app_state.dart';
 import 'package:app/services/services.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> show(WidgetTester tester, String id, {Size size = const Size(440, 956), double text = 1, Services? services}) async {
@@ -174,6 +175,22 @@ void main() {
   });
 
   group('Shared parts', () {
+    testWidgets('Back on a tab goes to Home, and Back on Home leaves the app', (tester) async {
+      await show(tester, 'F23');
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(current(tester), 'F19');
+      final calls = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+        calls.add(c.method);
+        return null;
+      });
+      await tester.binding.handlePopRoute();
+      expect(calls, contains('SystemNavigator.pop'));
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      await finish(tester);
+    });
     testWidgets('the main button stays above the keyboard', (tester) async {
       await show(tester, 'F08');
       tester.view.viewInsets = const FakeViewPadding(bottom: 336);

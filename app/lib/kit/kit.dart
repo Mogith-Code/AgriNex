@@ -248,7 +248,7 @@ class LargeTitle extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(top: wrap ? 4 : 0),
-                  child: Text(title, style: T.large, maxLines: wrap ? 2 : 1, overflow: TextOverflow.ellipsis),
+                  child: wrap ? Text(title, style: T.large, maxLines: 2, overflow: TextOverflow.ellipsis) : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, style: T.large)), // smaller on narrow phones, never cut
                 ),
               ),
               ?right,
@@ -268,6 +268,15 @@ class AppTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tabs = officer ? _officer : _farmer;
+    // Android's Back button on a tab goes to Home first, then out of the app.
+    return PopScope(
+      canPop: active == 0 || Navigator.of(context).canPop(),
+      onPopInvokedWithResult: (popped, _) => popped ? null : reset(context, tabs.first.$3),
+      child: _bar(context, tabs),
+    );
+  }
+
+  Widget _bar(BuildContext context, List<(Ic, String, String)> tabs) {
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       decoration: const BoxDecoration(color: C.white, border: Border(top: BorderSide(color: Color(0x1A000000)))),
