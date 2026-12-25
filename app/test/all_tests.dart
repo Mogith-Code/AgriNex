@@ -12,6 +12,7 @@ import 'device_test.dart' as device;
 import 'leaf_test.dart' as leaf;
 import 'screens_test.dart' as screens;
 import 'services_test.dart' as services;
+import 'visits_test.dart' as visits;
 import 'watering_rules_test.dart' as watering;
 
 void main() {
@@ -26,5 +27,6 @@ void main() {
   device.main();
   leaf.main();
   account.main();
+  visits.main();
   screens.main();
 }
