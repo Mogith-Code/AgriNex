@@ -56,8 +56,9 @@ void main() {
         expect(await auth.verify('77 123 4567', DummyAuth.code), Role.farmer);
         expect(await auth.verify('71 234 5678', DummyAuth.code), Role.officer);
         final pay = DummyPayments();
-        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Card')).ok, isTrue);
-        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Mobile wallet')).ok, isFalse);
+        const who = (name: 'Test', phone: '0770000000', city: 'Kandy');
+        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Card', payer: who)).ok, isTrue);
+        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Mobile wallet', payer: who)).ok, isFalse);
       });
     });
     testWidgets('every stand-in result says it is not a trained model', (tester) async {
