@@ -20,7 +20,13 @@ python ml/watering/train_watering.py
 
 Each script checks the column names, compares the models, saves to `ml/models/` and writes a report with the measured numbers. Then start the backend with `MODEL_SOURCE=trained`.
 
-The Leaf Doctor training script comes with Phase 4.
+For Leaf Doctor use Colab with a GPU, and install `tensorflow`:
+
+```powershell
+python ml/leaf/train_leaf.py
+```
+
+Copy `leaf_doctor.tflite` and `labels.txt` from `ml/models/` to `app/assets/models/` and start the app with `--dart-define=DUMMY_LEAF=false`.
 
 ## Test the code without data
 
@@ -34,5 +40,6 @@ $env:AGRINEX_OUT = "$env:TEMP\agrinex-sample"; python ml/crop/train_crop.py --sa
 
 - The column names of the AquaIntel files (top of `train_watering.py`).
 - The crop dataset has no soil moisture column. The brief asks for moisture in the sensors-only model, so that model works without it.
+- The class folder names of the leaf datasets (`ALIASES` in `train_leaf.py`).
 - Units of N, P, K and rainfall.
 - How model scores and rule scores are joined in one list (`TrainedCrops` in `backend/app/models.py`).

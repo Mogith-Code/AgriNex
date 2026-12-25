@@ -80,7 +80,7 @@ def report(path, title, dataset, results, notes):
     for name, r in results.items():
         text += [f"## {name}", "", f"Best model: **{r['name']}**. Rows: {r['train_rows']} for training, {r['test_rows']} for the test.", "",
                  "| Test on unseen rows | |", "|---|---|", f"| Accuracy | {r['accuracy']:.3f} |", f"| F1 (macro) | {r['f1']:.3f} |", "",
-                 "| Model | F1 in cross-validation |", "|---|---|", *[f"| {n} | {s:.3f} |" for n, s in r["cv"].items()], "",
+                 *(["| Model | F1 in cross-validation |", "|---|---|", *[f"| {n} | {s:.3f} |" for n, s in r["cv"].items()], ""] if r["cv"] else []),
                  "Confusion matrix (rows: real, columns: predicted)", "",
                  "| |" + "|".join(r["classes"]) + "|", "|---" * (len(r["classes"]) + 1) + "|",
                  *["|" + c + "|" + "|".join(map(str, row)) + "|" for c, row in zip(r["classes"], r["matrix"])], ""]
