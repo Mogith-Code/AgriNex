@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../kit.dart';
+import 'live.dart';
 
 /// A01–A03: sign in, password reset and dashboard.
 
@@ -103,9 +104,14 @@ class _LoginState extends State<Login> {
   bool _show = false;
   String? _error;
 
-  void _signIn() {
+  Future<void> _signIn() async {
     if (!_email.text.contains('@')) return setState(() => _error = 'Enter your admin email');
     if (!AppConfig.dummyAuth) return toast(context, const NotConnectedException('Firebase sign-in').toString());
+    if (admin.live) {
+      await admin.refresh();
+      if (!mounted) return;
+      if (admin.failed) return toast(context, 'Could not reach the AgriNex server. Please try again.');
+    }
     admin.signedIn = true;
     go(context, 'A03');
   }
@@ -114,7 +120,7 @@ class _LoginState extends State<Login> {
   Widget build(BuildContext context) => _Split(
         title: 'Manage smarter farms across Sri Lanka.',
         text: 'Farmers, devices, soil officers and payments in one secure admin portal.',
-        stats: AppConfig.dummyData,
+        stats: AppConfig.dummyData && !admin.live,
         form: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _formHead('Welcome back', 'Sign in to manage AgriNex.'),
           _Box('Email address', Ic.user, _email, error: _error, onSubmit: _signIn),
@@ -169,6 +175,7 @@ class _DashboardState extends State<Dashboard> {
 
   @override
   Widget build(BuildContext context) {
+    if (admin.live) return const LiveDashboard();
     final year = _range == 'Last 12 months';
     return Shell(active: 'Dashboard', title: 'Dashboard', subtitle: 'Sri Lanka overview · Updated 5 minutes ago', children: [
       const Cols(space: 16, [

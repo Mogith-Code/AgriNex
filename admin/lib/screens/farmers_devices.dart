@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../kit.dart';
+import 'live.dart';
 
 /// A04–A07: farmers, farmer drawer, devices and device detail.
 class Farmers extends StatefulWidget {
@@ -23,8 +24,8 @@ class _FarmersState extends State<Farmers> {
     return Shell(
       active: 'Farmers',
       title: 'Farmers',
-      subtitle: '1,248 registered accounts across 18 districts',
-      drawer: _picked == null ? null : _drawer(_picked!),
+      subtitle: admin.live ? '${thousands(admin.farmers.length)} registered ${admin.farmers.length == 1 ? 'account' : 'accounts'}' : '1,248 registered accounts across 18 districts',
+      drawer: _picked == null ? null : _drawer(_current(_picked!)),
       onCloseDrawer: () => setState(() => _picked = null),
       children: [
         Panel(
@@ -52,7 +53,7 @@ class _FarmersState extends State<Farmers> {
               [
                 for (final f in list)
                   [
-                    Row(children: [Initials(f.name, soft: true), hgap(8), Expanded(child: cell(f.name, heavy: true))]),
+                    Row(children: [Initials(f.name, soft: true), hgap(8), Expanded(child: admin.live ? personCell(f.name, f.sample) : cell(f.name, heavy: true))]),
                     cell(f.phone),
                     cell(f.district),
                     Tag(f.plan, fg: C.infoFg),
@@ -68,23 +69,24 @@ class _FarmersState extends State<Farmers> {
                 _tab = 0;
               }),
             ),
-            Pages('Showing ${list.isEmpty ? 0 : 1}–${list.length} of 1,248', '179'),
+            admin.live ? LiveCount(list.length, admin.farmers.length, 'farmers') : Pages('Showing ${list.isEmpty ? 0 : 1}–${list.length} of 1,248', '179'),
           ]),
         ),
       ],
     );
   }
 
+  /// The newest record of the farmer in the drawer.
+  Farmer _current(Farmer f) => admin.farmers.where((x) => f.uid.isNotEmpty && x.uid == f.uid).firstOrNull ?? f;
+
   Future<void> _toggle(Farmer f) async {
     final suspend = f.account == 'Active';
     if (suspend && !await ask(context, 'Suspend ${f.name}?', 'They will not be able to sign in. Automatic watering on their device keeps working.', 'Suspend')) return;
-    admin.update(() {
-      f.account = suspend ? 'Suspended' : 'Active';
-      admin.log(suspend ? 'Suspended farmer' : 'Activated farmer', 'Farmers', f.name);
-    });
+    if (mounted) await attempt(context, () => admin.setSuspended(f, suspend));
   }
 
   Widget _drawer(Farmer f) {
+    if (admin.live) return LiveFarmer(f, onClose: () => setState(() => _picked = null), onToggle: () => _toggle(f));
     final main = f.name == 'Mogith Chandrakumar';
     final price = {'Smart Farm': 'LKR 1,500', 'Soil Report': 'LKR 150', 'Farmer Group': 'LKR 1,000'}[f.plan] ?? 'LKR 0';
     Widget label(String t) => Padding(padding: const EdgeInsets.only(top: 20, bottom: 8), child: Text(t.toUpperCase(), style: T.caption.ink2.copyWith(letterSpacing: .6)));
@@ -175,8 +177,8 @@ class _DevicesState extends State<Devices> {
     Widget view(String t, Ic i, bool on, VoidCallback tap) => DecoratedBox(
         decoration: BoxDecoration(color: on ? C.white : null, borderRadius: BorderRadius.circular(9)),
         child: Hit(radius: 9, onTap: tap, child: Container(height: 36, padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [AppIcon(i, size: 16), hgap(8), Text(t, style: on ? T.small : T.small)]))));
-    return Shell(active: 'Devices', title: 'Devices', subtitle: '112 devices · 104 online · 8 need attention', children: [
-      const Cols(space: 16, [
+    return Shell(active: 'Devices', title: 'Devices', subtitle: admin.live ? '${admin.devices.length} devices · ${admin.devices.where((d) => d.status == 'Online').length} online' : '112 devices · 104 online · 8 need attention', children: [
+      if (admin.live) const LiveDeviceKpis() else const Cols(space: 16, [
         Kpi(Ic.wifi, 'Online now', '104', '92.9%', C.goodBg, C.mid),
         Kpi(Ic.alert, 'Offline devices', '8', '3 new today', C.warnBg, C.warnFg),
         Kpi(Ic.settings, 'Firmware current', '98', '14 to update', C.infoBg, C.teal),
@@ -216,13 +218,19 @@ class _DevicesState extends State<Devices> {
               const ['Device ID', 'Farmer', 'Field', 'Status', 'Last reading', 'Soil moisture', 'Pump runs', 'Firmware', ''],
               flex: const [10, 18, 12, 11, 11, 11, 9, 9, 4],
               rowPad: 14,
-              onRow: (i) => list[i].id == 'AGX-2041' ? go(context, 'A07') : toast(context, 'Only AGX-2041 has sample detail data'),
+              onRow: (i) {
+                if (admin.live) {
+                  admin.openDevice = list[i];
+                  return go(context, 'A07');
+                }
+                list[i].id == 'AGX-2041' ? go(context, 'A07') : toast(context, 'Only AGX-2041 has sample detail data');
+              },
               [
                 for (final d in list)
                   [cell(d.id, bold: true, color: C.teal), cell(d.farmer, bold: true), cell(d.field, grey: true), StatusChip(d.status), cell(d.last, grey: true), cell(d.moisture, heavy: true), cell(d.runs), Tag(d.firmware, bg: C.neutralBg, fg: C.forest), const AppIcon(Ic.right, size: 16)],
               ],
             ),
-          Pages('Showing ${list.isEmpty ? 0 : 1}–${list.length} of 112', '19'),
+          admin.live ? LiveCount(list.length, admin.devices.length, 'devices') : Pages('Showing ${list.isEmpty ? 0 : 1}–${list.length} of 112', '19'),
         ]),
       ),
     ]);
@@ -253,7 +261,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
       child: Hit(onTap: () => _remote(t), child: Container(height: 62, padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [AppIcon(i), hgap(8), Text(t, style: T.small)]))));
 
   @override
-  Widget build(BuildContext context) => Shell(active: 'Devices', title: 'AGX-2041 · Field 1', subtitle: 'Mogith Chandrakumar · Nuwara Eliya · Last reading 2 minutes ago', children: [
+  Widget build(BuildContext context) => admin.live ? const LiveDevice() : Shell(active: 'Devices', title: 'AGX-2041 · Field 1', subtitle: 'Mogith Chandrakumar · Nuwara Eliya · Last reading 2 minutes ago', children: [
         Row(children: [
           const StatusChip('Online'),
           hgap(12),
