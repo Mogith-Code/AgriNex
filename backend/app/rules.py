@@ -1,6 +1,7 @@
 """Crop rules: how well a field fits a crop, what may follow what, and fertilizer plans."""
 import json
-from dataclasses import dataclass
+import time
+from dataclasses import asdict, dataclass
 from datetime import date
 
 from .config import HERE
@@ -53,8 +54,24 @@ class Rule:
 
 
 def load_rules(path=HERE / "crop_rules.json") -> dict[str, Rule]:
-    # The admin edits them in A11. Changes stay in memory until the Firestore collection `cropRules` is connected.
     return {r["crop"]: Rule(**r) for r in json.loads(path.read_text(encoding="utf8"))}
+
+
+class RuleBook:
+    """The rules in crop_rules.json, with the admin's changes from `cropRules` on top."""
+    FRESH = 30  # seconds. Another server's change is seen after this time.
+
+    def __init__(self, db):
+        self.db, self.base, self._all, self._at = db, load_rules(), None, 0.0
+
+    def all(self) -> dict[str, Rule]:
+        if self._all is None or time.monotonic() - self._at > self.FRESH:
+            self._all, self._at = {**self.base, **{r["crop"]: Rule(**r) for r in self.db.find("cropRules")}}, time.monotonic()
+        return dict(self._all)
+
+    def save(self, rule: Rule):
+        self.db.put("cropRules", rule.crop.lower(), asdict(rule))
+        self._all = None
 
 
 def fit(value, low, high, slack) -> float:

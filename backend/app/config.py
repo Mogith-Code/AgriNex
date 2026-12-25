@@ -20,9 +20,20 @@ class Settings:
         self.payhere_email = env.get("PAYHERE_EMAIL", "receipts@example.com")
         # The address of this service on the internet, for PayHere's answer.
         self.public_url = env.get("PUBLIC_URL", "").rstrip("/")
-        # Sample farmers and officers from /seed, only with DUMMY_AUTH.
+        # Records: memory with DUMMY_AUTH, else Firestore. The Firestore emulator may be used in development.
+        self.store = env.get("STORE", "memory" if self.dummy_auth else "firestore")
+        self.storage_bucket = env.get("STORAGE_BUCKET", "")
+        self.rtdb_url = env.get("RTDB_URL", "")
+        self.on_cloud_run = bool(env.get("K_SERVICE"))
+        # Sample farmers and officers from /seed, only in memory.
         self.seed = env.get("SEED", "true").lower() == "true"
         self.push = env.get("PUSH", "false").lower() == "true"
+        if self.store not in ("memory", "firestore"):
+            raise RuntimeError("STORE must be 'memory' or 'firestore'")
+        if self.store == "memory" and not self.dummy_auth:
+            raise RuntimeError("Real sign-in needs STORE=firestore, or records would be lost")
+        if self.store == "firestore" and self.dummy_auth and not env.get("FIRESTORE_EMULATOR_HOST"):
+            raise RuntimeError("DUMMY_AUTH must not open a real database. Use the Firestore emulator.")
         if bool(self.payhere_id) != bool(self.payhere_secret):
             raise RuntimeError("Set both PAYHERE_MERCHANT_ID and PAYHERE_MERCHANT_SECRET")
         if self.payhere_id and not self.public_url.startswith("https://"):

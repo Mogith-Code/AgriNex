@@ -1,15 +1,17 @@
 """Notifications (F57) and push messages."""
+import hashlib
 import logging
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import uuid4
 
 import google.auth
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends
 from google.auth.transport.requests import AuthorizedSession
 from pydantic import BaseModel, Field
 
 from .auth import signed_in
+from .db import good_id
 from .schemas import In
 
 log = logging.getLogger("agrinex")
@@ -57,67 +59,92 @@ class Fcm:
 
 
 class Notices:
-    """In memory for development. Firestore `notifications/{uid}/items` comes with the Firebase project."""
+    """Kept in `notifications/{uid}/items`. The phones for push messages are in `pushTokens`."""
     KEEP = 100
 
-    def __init__(self, sender=None):
-        self.items: dict[str, list[dict]] = {}
-        self.tokens: dict[str, dict[str, set]] = {}
-        self.sender = sender
+    def __init__(self, db, sender=None):
+        self.db, self.sender = db, sender
+
+    @staticmethod
+    def _of(uid: str) -> str:
+        return f"notifications/{uid}/items"
+
+    def list(self, uid: str) -> "list[dict]":
+        """Newest first."""
+        return self.db.find(self._of(uid), newest="at", limit=self.KEEP)
 
     def add(self, uid: str, type: str, title: str, detail: str, id: str | None = None) -> dict:
+        """The same id again replaces the old message."""
         notice = {"id": id or uuid4().hex, "type": type, "title": title, "detail": detail, "at": datetime.now(timezone.utc), "read": False}
-        mine = self.items.get(uid, [])
-        self.items[uid] = [notice, *(n for n in mine if n["id"] != notice["id"])][:self.KEEP]
+        self.db.put(self._of(uid), notice["id"], notice)
         return notice
+
+    def read(self, uid: str, ids: "list[str]"):
+        def work(tx):
+            new = [n for n in (tx.get(self._of(uid), id) for id in sorted(set(ids)) if good_id(id)) if n and not n["read"]]
+            # Count who opened a message from the admin.
+            alerts = [a for a in (tx.get("alerts", n["id"][6:]) for n in new if n["id"].startswith("alert-")) if a]
+            for n in new:
+                tx.patch(self._of(uid), n["id"], {"read": True})
+            for a in alerts:
+                tx.patch("alerts", a["id"], {"opened": a["opened"] + 1})
+        self.db.run(work)
+
+    @staticmethod
+    def _key(token: str) -> str:
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def add_phone(self, uid: str, token: str, alerts):
+        """One record for each phone, so a phone never belongs to two people."""
+        self.db.put("pushTokens", self._key(token), {"uid": uid, "token": token, "alerts": sorted(alerts)})
+
+    def remove_phone(self, uid: str, token: str):
+        if (self.db.get("pushTokens", self._key(token)) or {}).get("uid") == uid:
+            self.db.delete("pushTokens", self._key(token))
+
+    def phones(self, uid: str) -> "list[dict]":
+        return self.db.find("pushTokens", uid=uid)
 
     def push(self, uid: str, notice: dict):
         """Answers to something the person asked for always go out."""
-        for token, alerts in list(self.tokens.get(uid, {}).items()):
-            if self.sender is None or (notice["type"] not in ("expert", "report", "booking", "alert") and notice["type"] not in alerts):
-                continue
-            try:
-                if not self.sender.send(token, notice):
-                    self.tokens[uid].pop(token, None)
-            except Exception:
-                # A payment or an answer must not fail because of a push message.
-                log.exception("Push message was not sent")
+        if self.sender is None:
+            return
+        try:
+            for p in self.phones(uid):
+                if notice["type"] in ("expert", "report", "booking", "alert") or notice["type"] in p["alerts"]:
+                    try:
+                        if not self.sender.send(p["token"], notice):
+                            self.remove_phone(uid, p["token"])
+                    except Exception:
+                        log.exception("Push message was not sent")
+        except Exception:
+            # A payment or an answer must not fail because of a push message.
+            log.exception("The phones could not be read")
 
     def tell(self, jobs: BackgroundTasks, uid: str, type: str, title: str, detail: str, id: str | None = None):
         jobs.add_task(self.push, uid, self.add(uid, type, title, detail, id))
 
 
-def routes(store: Notices | None) -> APIRouter:
+def routes(store: Notices) -> APIRouter:
     api = APIRouter(tags=["Notifications"])
-
-    def ready():
-        if store is None:
-            raise HTTPException(501, "Notifications are not connected yet.")
-        return store
 
     @api.get("/v1/notifications", response_model=list[Notice])
     def mine(user: dict = Depends(signed_in)):
         """Newest first."""
-        return ready().items.get(user["uid"], [])
+        return store.list(user["uid"])
 
     @api.post("/v1/notifications/read", status_code=204)
     def read(body: Read, user: dict = Depends(signed_in)):
-        for n in ready().items.get(user["uid"], []):
-            if n["id"] in body.ids:
-                n["read"] = True
+        store.read(user["uid"], body.ids)
 
     @api.post("/v1/push-token", status_code=204)
     def push_token(body: PushToken, user: dict = Depends(signed_in)):
         """Called after sign-in and when the alert settings change."""
-        db = ready()
-        for uid, tokens in db.tokens.items():
-            if uid != user["uid"]:
-                tokens.pop(body.token, None)  # another person signed in on this phone
-        db.tokens.setdefault(user["uid"], {})[body.token] = set(body.alerts)
+        store.add_phone(user["uid"], body.token, body.alerts)
 
     @api.post("/v1/push-token/remove", status_code=204)
     def forget(body: PushToken, user: dict = Depends(signed_in)):
         """Called at sign-out."""
-        ready().tokens.get(user["uid"], {}).pop(body.token, None)
+        store.remove_phone(user["uid"], body.token)
 
     return api

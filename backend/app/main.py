@@ -1,23 +1,37 @@
 """AgriNex API."""
+import logging
 from datetime import date
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from google.api_core.exceptions import GoogleAPICallError, RetryError
+from google.auth.exceptions import GoogleAuthError
+from requests import RequestException
 
 from . import admin, bookings, notices, payments, people, scans
 from . import schemas as s
 from . import weather
 from .auth import signed_in
 from .config import Settings
+from .db import Cloud, Memory
+from .files import CloudFiles, MemoryFiles, NoFiles
 from .models import load_models
-from .rules import allowed, load_rules, rotation_plan, rotation_reason
+from .owners import DeviceOwners
+from .rules import RuleBook, allowed, rotation_plan, rotation_reason
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+log = logging.getLogger("agrinex")
+
+
+def create_app(settings: Settings | None = None, db=None, files=None, owners=None) -> FastAPI:
     settings = settings or Settings()
     api = FastAPI(title="AgriNex API", version="1.0.0", description="Crop, fertilizer, watering and rain advice.")
     api.state.settings = settings
-    book = load_rules()
+    db = db or (Memory() if settings.store == "memory" else Cloud(settings.firebase_project))
+    files = files or (MemoryFiles() if settings.dummy_auth else CloudFiles(settings.storage_bucket) if settings.storage_bucket else NoFiles())
+    owners = owners or (DeviceOwners(settings.rtdb_url) if settings.rtdb_url and not settings.dummy_auth else None)
+    book = RuleBook(db)
     crops, fertilizers, watering = load_models(settings)
     api.add_middleware(
         CORSMiddleware,
@@ -28,8 +42,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     user = [Depends(signed_in)]
 
+    @api.exception_handler(GoogleAPICallError)
+    @api.exception_handler(RetryError)
+    @api.exception_handler(GoogleAuthError)
+    @api.exception_handler(RequestException)
+    def google_down(request: Request, error: Exception):
+        log.error("Google Cloud did not answer: %s", error)
+        return JSONResponse({"detail": "The service is busy. Please try again in a moment."}, 503)
+
     def rule_for(name: str | None):
-        return next((r for r in list(book.values()) if r.crop.lower() == (name or "").strip().lower()), None)
+        return next((r for r in book.all().values() if r.crop.lower() == (name or "").strip().lower()), None)
 
     def need_rule(name: str):
         rule = rule_for(name)
@@ -46,8 +68,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """The 3 best crops, the crops to avoid and a 3-season plan."""
         report = body.soilReport
         if body.soilReportId and not report:
-            if visits is None:
-                raise HTTPException(501, "Saved soil reports are not connected yet. Send the values in soilReport.")
             found = visits.report_for(body.soilReportId, user["uid"])
             if found is None:
                 raise HTTPException(404, "This soil report was not found.")
@@ -62,7 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         history = [r for r in (rule_for(body.cropBefore), rule_for(body.lastCrop)) if r]
         last = rule_for(body.lastCrop)
         # One copy for the whole answer: an admin may save a rule at the same moment.
-        rules = dict(book)
+        rules = book.all()
         found = crops.predict(rules, values)
         options = [r for r in rules.values() if allowed(r, history)]
         options.sort(key=lambda r: (-found[r.crop]["score"], not r.legume, r.crop))
@@ -111,21 +131,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Rain for the next 7 days."""
         return weather.forecast(lat, lng)
 
-    # The stores below live in memory, only for development. Firestore replaces them.
-    dev = settings.dummy_auth
-    messages = notices.Notices(notices.Fcm(settings.firebase_project) if settings.push else None) if dev else None
-    everyone = people.People(people.SEED if settings.seed else None) if dev else None
-    visits = bookings.Bookings() if dev else None
-    accounts = payments.Accounts() if dev else None
-    audit = admin.Audit(everyone.admins) if dev else None
-    if dev:
-        for uid, plan in everyone.sample_plans.items():
-            accounts.plans[uid] = {"plan": plan, "yearly": False, "renewsAt": payments.add_months(people.now(), 1)}
+    everyone = people.People(db, files, owners)
+    if settings.store == "memory" and settings.seed:
+        everyone.seed()
+    messages = notices.Notices(db, notices.Fcm(settings.firebase_project) if settings.push else None)
+    visits, accounts, audit = bookings.Bookings(db), payments.Accounts(db), admin.Audit(db, proxy=settings.on_cloud_run)
     api.state.people = everyone
-    api.include_router(scans.routes(scans.MemoryStore() if dev else None, messages, audit))
+    api.include_router(scans.routes(db, files, messages, audit))
     api.include_router(payments.routes(settings, accounts, messages))
     api.include_router(notices.routes(messages))
-    api.include_router(people.routes(everyone, visits.taken if visits else None))
+    api.include_router(people.routes(everyone, visits.taken))
     api.include_router(bookings.routes(visits, everyone, messages))
-    api.include_router(admin.routes(everyone, visits, accounts, book, messages, audit))
+    api.include_router(admin.routes(everyone, accounts, book, messages, audit))
     return api

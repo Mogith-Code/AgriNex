@@ -1,5 +1,4 @@
 """Admin panel: farmers, officers, payments, crop rules, broadcasts and the audit log (A03–A13)."""
-import threading
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Literal
@@ -9,7 +8,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel, Field, model_validator
 
 from .auth import admin
-from .people import now
+from .payments import plan_of
+from .people import certificate_path, now
 from .rules import Rule
 from .schemas import In
 
@@ -68,7 +68,7 @@ class Reject(In):
 
 
 class RuleEdit(In):
-    crop: str = Field(min_length=1, max_length=40)
+    crop: str = Field(min_length=1, max_length=40, pattern=r"^[^/]+$")
     family: str = Field(min_length=1, max_length=40)
     moisture: tuple[float, float]
     ph: tuple[float, float]
@@ -125,139 +125,134 @@ class AuditRow(BaseModel):
 
 
 class Audit:
-    """Only grows. In memory for development; Firestore `auditLog` comes with the Firebase project."""
-    KEEP = 1000
+    """Kept in `auditLog`. Entries are only added."""
+    SHOW = 1000
 
-    def __init__(self, names: dict[str, str]):
-        self.names, self.rows = names, []
+    def __init__(self, db, proxy: bool = False):
+        self.db, self.proxy = db, proxy
 
     def write(self, request: Request, user: dict, action: str, area: str, details: str):
         ip = request.client.host if request.client else ""
-        self.rows = [{"at": now(), "admin": self.names.get(user["uid"], "Admin"), "action": action, "area": area, "details": details, "ip": ip}, *self.rows][:self.KEEP]
+        if self.proxy:
+            # Cloud Run adds the caller's real address at the end. The part before it can be made up.
+            ip = request.headers.get("x-forwarded-for", ip).split(",")[-1].strip()
+        name = user.get("name") or (self.db.get("admins", user["uid"]) or {}).get("name") or "Admin"
+        self.db.put("auditLog", uuid4().hex, {"at": now(), "adminUid": user["uid"], "admin": name, "action": action, "area": area, "details": details, "ip": ip})
 
 
-def routes(people, visits, accounts, rules: dict[str, Rule], notices, audit: Audit | None) -> APIRouter:
+def routes(people, accounts, rules, notices, audit: Audit) -> APIRouter:
     api = APIRouter(prefix="/v1/admin", tags=["Admin"])
-    sent: list[dict] = []
-    lock = threading.RLock()
-
-    def ready(user: dict = Depends(admin)) -> dict:
-        if people is None:
-            raise HTTPException(501, "The admin panel is not connected yet.")
-        return user
+    db = people.db
 
     def farmer(f: dict) -> dict:
-        a = accounts.account(f["uid"], now())
+        a = plan_of(f, now())
         return {**f, "plan": a["plan"], "renewsAt": a["renewsAt"]}
 
-    def month_fees(uid: str) -> int:
-        today = datetime.now(SRI_LANKA)
-        done = {r["bookingId"] for r in visits.reports.values() if r["officerUid"] == uid and (d := r["sentAt"].astimezone(SRI_LANKA)).year == today.year and d.month == today.month}
-        return sum(visits.bookings[id]["visitFee"] for id in done)
-
     def officer(o: dict) -> dict:
-        return {**o, "earnings": month_fees(o["uid"]), "hasCertificate": bool(o.get("certificate"))}
-
-    def find(store: dict, id: str, what: str) -> dict:
-        if id not in store:
-            raise HTTPException(404, f"This {what} was not found.")
-        return store[id]
+        """With the visit fees of this month."""
+        today, fees = datetime.now(SRI_LANKA), 0
+        for r in db.find("soilReports", officerUid=o["uid"]):
+            d = r["sentAt"].astimezone(SRI_LANKA)
+            fees += r["visitFee"] if (d.year, d.month) == (today.year, today.month) else 0
+        return {**o, "earnings": fees}
 
     @api.get("/farmers", response_model=list[AdminFarmer])
-    def farmers(user: dict = Depends(ready)):
-        return [farmer(f) for f in list(people.farmers.values())]
+    def farmers(user: dict = Depends(admin)):
+        return [farmer(f) for f in sorted(people.farmers(), key=lambda f: f["joinedAt"])]
 
     @api.post("/farmers/{uid}/{change}", response_model=AdminFarmer)
-    def suspend(uid: str, change: Literal["suspend", "activate"], request: Request, user: dict = Depends(ready)):
+    def suspend(uid: str, change: Literal["suspend", "activate"], request: Request, user: dict = Depends(admin)):
         """A suspended farmer cannot use the API. The device keeps watering by its own rules."""
-        f = find(people.farmers, uid, "farmer")
+        f = people.farmer(uid)
+        if f is None:
+            raise HTTPException(404, "This farmer was not found.")
         f["suspended"] = change == "suspend"
+        db.patch("users", uid, {"suspended": f["suspended"]})
         audit.write(request, user, "Suspended farmer" if f["suspended"] else "Activated farmer", "Farmers", f["name"])
         return farmer(f)
 
     @api.get("/officers", response_model=list[AdminOfficer])
-    def officers(user: dict = Depends(ready)):
+    def officers(user: dict = Depends(admin)):
         """Newest application first."""
-        return [officer(o) for o in sorted(people.officers.values(), key=lambda o: o["appliedAt"], reverse=True)]
+        return [officer(o) for o in db.find("officers", newest="appliedAt")]
 
     @api.get("/officers/{uid}/certificate", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
-    def certificate(uid: str, user: dict = Depends(ready)):
-        photo = find(people.officers, uid, "officer").get("certificate")
+    def certificate(uid: str, user: dict = Depends(admin)):
+        photo = people.files.get(certificate_path(uid)) if (people.officer(uid) or {}).get("hasCertificate") else None
         if not photo:
             raise HTTPException(404, "There is no certificate.")
         return Response(photo, media_type="image/jpeg", headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
     def decide(uid, request, user, jobs, status, reason=""):
-        with people.lock:
-            o = find(people.officers, uid, "officer")
+        def work(tx):
+            o = tx.get("officers", uid)
+            if o is None:
+                raise HTTPException(404, "This officer was not found.")
             if o["status"] != "pending":
                 raise HTTPException(409, "This application was already answered.")
-            o |= {"status": status, "reason": reason}
+            tx.patch("officers", uid, {"status": status, "reason": reason})
+            return o | {"status": status, "reason": reason}
+        o = db.run(work)
         ok = status == "active"
         audit.write(request, user, "Approved officer" if ok else "Rejected officer", "Soil Officers", o["name"])
         notices.tell(jobs, uid, "booking", "You are now a soil officer" if ok else "Your application was not accepted", "Farmers can book you" if ok else reason, f"application-{uid}")
         return officer(o)
 
     @api.post("/officers/{uid}/approve", response_model=AdminOfficer)
-    def approve(uid: str, request: Request, jobs: BackgroundTasks, user: dict = Depends(ready)):
+    def approve(uid: str, request: Request, jobs: BackgroundTasks, user: dict = Depends(admin)):
         return decide(uid, request, user, jobs, "active")
 
     @api.post("/officers/{uid}/reject", response_model=AdminOfficer)
-    def reject(uid: str, body: Reject, request: Request, jobs: BackgroundTasks, user: dict = Depends(ready)):
+    def reject(uid: str, body: Reject, request: Request, jobs: BackgroundTasks, user: dict = Depends(admin)):
         return decide(uid, request, user, jobs, "rejected", body.reason)
 
     @api.get("/payments", response_model=list[AdminPayment])
-    def payments(user: dict = Depends(ready)):
+    def payments(user: dict = Depends(admin)):
         """Newest first. Payments that were never finished are left out."""
-        rows = [p for p in list(accounts.payments.values()) if p["status"] not in ("pending", "cancelled")]
-        return [{"id": p["id"], "uid": p["uid"], "farmer": people.farmers.get(p["uid"], {}).get("name") or p["name"] or "Unknown farmer", "plan": p["plan"], "amount": p["amount"], "status": p["status"], "payhereRef": p.get("payhereRef"), "at": p.get("paidAt") or p["createdAt"]}
-                for p in sorted(rows, key=lambda p: p["createdAt"], reverse=True)]
+        rows, names = [p for p in db.find("payments", newest="createdAt") if p["status"] not in ("pending", "cancelled")], {f["uid"]: f["name"] for f in people.farmers()}
+        return [{"id": p["id"], "uid": p["uid"], "farmer": names.get(p["uid"]) or p["name"] or "Unknown farmer", "plan": p["plan"], "amount": p["amount"], "status": p["status"], "payhereRef": p.get("payhereRef"), "at": p.get("paidAt") or p["createdAt"]}
+                for p in rows]
 
     @api.get("/crop-rules", response_model=list[CropRule])
-    def crop_rules(user: dict = Depends(ready)):
-        return list(rules.values())
+    def crop_rules(user: dict = Depends(admin)):
+        return list(rules.all().values())
 
     @api.post("/crop-rules", response_model=CropRule)
-    def save_rule(body: RuleEdit, request: Request, user: dict = Depends(ready)):
+    def save_rule(body: RuleEdit, request: Request, user: dict = Depends(admin)):
         """Changes a crop, or adds a new one. The next crop advice already uses it."""
         new = body.model_dump() | {"moisture": list(body.moisture), "ph": list(body.ph), "avoidAfter": [c.strip() for c in body.avoidAfter if c.strip()]}
-        with lock:
-            key = next((k for k in rules if k.lower() == body.crop.lower()), None)
-            if key:
-                new["crop"] = key
-                rules[key] = replace(rules[key], **new, legume=body.family.lower() in LEGUMES)
-            else:
-                # The form has no temperature, days or doses. Those checks are then left out, not guessed.
-                rules[body.crop] = Rule(**new, legume=body.family.lower() in LEGUMES, temp=None, days=None, tips="", compostKgPerHa=None, fertilizerKgPerHa=[], source="AgriNex admin", toCheck=["temp", "days", "fertilizer"])
-        audit.write(request, user, "Updated crop rule" if key else "Added crop rule", "Crop Rules", new["crop"])
-        return rules[new["crop"]]
-
-    def with_opened(b: dict) -> dict:
-        opened = sum(1 for uid in b["uids"] for n in notices.items.get(uid, []) if n["id"] == f"alert-{b['id']}" and n["read"])
-        return {**{k: v for k, v in b.items() if k != "uids"}, "reached": len(b["uids"]), "opened": opened}
+        old = next((r for k, r in rules.all().items() if k.lower() == body.crop.lower()), None)
+        if old:
+            rule = replace(old, **{**new, "crop": old.crop}, legume=body.family.lower() in LEGUMES)
+        else:
+            # The form has no temperature, days or doses. Those checks are then left out, not guessed.
+            rule = Rule(**new, legume=body.family.lower() in LEGUMES, temp=None, days=None, tips="", compostKgPerHa=None, fertilizerKgPerHa=[], source="AgriNex admin", toCheck=["temp", "days", "fertilizer"])
+        rules.save(rule)
+        audit.write(request, user, "Updated crop rule" if old else "Added crop rule", "Crop Rules", rule.crop)
+        return rule
 
     @api.post("/broadcast", response_model=Broadcast, status_code=201)
-    def broadcast(body: NewBroadcast, request: Request, jobs: BackgroundTasks, user: dict = Depends(ready)):
+    def broadcast(body: NewBroadcast, request: Request, jobs: BackgroundTasks, user: dict = Depends(admin)):
         """Sends one message to all farmers, a district or a plan. Suspended farmers are left out."""
-        everyone = [farmer(f) for f in list(people.farmers.values()) if not f["suspended"]]
+        everyone = [farmer(f) for f in people.farmers() if not f["suspended"]]
         to = [f["uid"] for f in everyone if body.target == "all" or f[body.target] == body.value]
         if not to:
             raise HTTPException(409, "No farmer matches this target.")
-        b = {**body.model_dump(), "id": uuid4().hex, "sentAt": now(), "uids": to}
-        sent.insert(0, b)
+        b = {**body.model_dump(), "id": uuid4().hex, "sentAt": now(), "reached": len(to), "opened": 0}
+        db.put("alerts", b["id"], b)
         for uid in to:
             notices.tell(jobs, uid, "alert", body.title, body.message, f"alert-{b['id']}")
         audit.write(request, user, "Sent broadcast", "Alerts", body.title)
-        return with_opened(b)
+        return b
 
     @api.get("/alerts", response_model=list[Broadcast])
-    def alerts(user: dict = Depends(ready)):
+    def alerts(user: dict = Depends(admin)):
         """Newest first."""
-        return [with_opened(b) for b in sent]
+        return db.find("alerts", newest="sentAt", limit=200)
 
     @api.get("/audit", response_model=list[AuditRow])
-    def log(user: dict = Depends(ready)):
+    def log(user: dict = Depends(admin)):
         """Newest first."""
-        return audit.rows
+        return db.find("auditLog", newest="at", limit=audit.SHOW)
 
     return api

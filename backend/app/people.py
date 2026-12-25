@@ -1,9 +1,8 @@
 """Farmer profiles and soil officers (F09, F41, O01–O03, O13).
 
-In memory for development. Firestore `users`, `fields`, `devices` and `officers` come with the Firebase project.
+Kept in `users/{uid}` and `officers/{uid}`. A farmer has one field for now, so it is part of `users`.
 """
 import json
-import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -12,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .auth import signed_in
+from .payments import add_months
 from .scans import MAX_PHOTO, read_photo
 from .schemas import In
 
@@ -73,91 +73,117 @@ class OwnOfficer(Officer):
 
 
 class People:
-    def __init__(self, seed: Path | None = None):
-        self.farmers: dict[str, dict] = {}
-        self.officers: dict[str, dict] = {}
-        self.admins: dict[str, str] = {}
-        self.sample_plans: dict[str, str] = {}
-        self.lock = threading.RLock()
-        if seed and seed.exists():
-            data = json.loads(seed.read_text(encoding="utf8"))
-            self.admins = data["admins"]
-            for f in data["farmers"]:
-                f = dict(f)
-                self.sample_plans[f["uid"]] = f.pop("plan")
-                self.farmers[f["uid"]] = {"deviceId": None, "fieldName": "Field 1", **f, "suspended": False, "joinedAt": now(), "sample": True}
-            for o in data["officers"]:
-                self.officers[o["uid"]] = {"rating": None, "reviews": 0, "visits": 0, "photo": "", "reason": "", **o, "appliedAt": now(), "sample": True}
+    def __init__(self, db, files, owners=None):
+        self.db, self.files, self.owners = db, files, owners
+
+    def seed(self, path: Path = SEED):
+        """The sample people. They are marked `sample`, and the admin panel shows that."""
+        data = json.loads(path.read_text(encoding="utf8"))
+        for uid, name in data["admins"].items():
+            self.db.put("admins", uid, {"name": name})
+        for f in data["farmers"]:
+            f = dict(f)
+            plan = {"plan": f.pop("plan"), "planYearly": False, "planRenewsAt": add_months(now(), 1)}
+            self.db.put("users", f["uid"], {"role": "farmer", "deviceId": None, "fieldName": "Field 1", **f, **plan, "suspended": False, "joinedAt": now(), "sample": True})
+        for o in data["officers"]:
+            self.db.put("officers", o["uid"], {"rating": None, "reviews": 0, "visits": 0, "photo": "", "reason": "", **o, "appliedAt": now(), "sample": True, "hasCertificate": False})
+
+    def farmer(self, uid: str) -> dict | None:
+        """A user record without a profile (only a plan) is not a farmer yet."""
+        f = self.db.get("users", uid)
+        return f if f and f.get("name") else None
+
+    def farmers(self) -> list[dict]:
+        return [f for f in self.db.find("users", role="farmer") if f.get("name")]
+
+    def officer(self, uid: str) -> dict | None:
+        return self.db.get("officers", uid)
 
     def suspended(self, uid: str) -> bool:
-        return bool(self.farmers.get(uid, {}).get("suspended"))
+        return bool((self.db.get("users", uid) or {}).get("suspended"))
 
-    def save_profile(self, uid: str, phone: str, body: Profile) -> dict:
-        with self.lock:
-            old = self.farmers.get(uid, {"deviceId": None, "fieldName": "Field 1", "suspended": False, "joinedAt": now(), "sample": False})
-            self.farmers[uid] = {**old, **body.model_dump(), "phone": phone, "uid": uid}
-            return self.farmers[uid]
+    def save_profile(self, uid: str, phone: str, body: Profile):
+        def work(tx):
+            old = tx.get("users", uid) or {}
+            first = {} if old.get("name") else {"role": "farmer", "deviceId": None, "fieldName": "Field 1", "suspended": False, "joinedAt": now(), "sample": False}
+            tx.patch("users", uid, {**first, **body.model_dump(), "phone": phone, "uid": uid})
+        self.db.run(work)
 
     def link_device(self, uid: str, body: Device):
-        with self.lock:
-            if any(f["deviceId"] == body.deviceId and u != uid for u, f in self.farmers.items()):
+        def work(tx):
+            me = tx.get("users", uid)
+            if not me or not me.get("name"):
+                raise HTTPException(409, "Please fill in your profile first.")
+            if any(f["uid"] != uid for f in tx.find("users", deviceId=body.deviceId)):
                 raise HTTPException(409, "This device belongs to another farmer. Please contact AgriNex.")
-            self.farmers[uid] |= {"deviceId": body.deviceId, "fieldName": body.fieldName}
+            tx.patch("users", uid, body.model_dump())
+            return me["deviceId"]
+        old = self.db.run(work)
+        if self.owners:
+            if old and old != body.deviceId:
+                self.owners.set(old, None)
+            self.owners.set(body.deviceId, uid)
+
+
+def certificate_path(uid: str) -> str:
+    return f"certificates/{uid}/certificate.jpg"
 
 
 def phone_of(user: dict, typed: str) -> str:
     return user.get("phone") or typed
 
 
-def routes(store: People | None, taken) -> APIRouter:
+def routes(store: People, taken) -> APIRouter:
     api = APIRouter(tags=["Farmers and officers"])
-
-    def ready():
-        if store is None:
-            raise HTTPException(501, "Farmer and officer records are not connected yet.")
-        return store
 
     @api.post("/v1/profile", status_code=204)
     def save_profile(body: Profile, user: dict = Depends(signed_in)):
-        ready().save_profile(user["uid"], phone_of(user, body.phone), body)
+        store.save_profile(user["uid"], phone_of(user, body.phone), body)
 
     @api.post("/v1/device", status_code=204)
     def link_device(body: Device, user: dict = Depends(signed_in)):
         """After the QR code was scanned. A device has only one farmer."""
-        if user["uid"] not in ready().farmers:
-            raise HTTPException(409, "Please fill in your profile first.")
         store.link_device(user["uid"], body)
 
     @api.get("/v1/officers", response_model=list[Officer])
     def officers(district: str = "", user: dict = Depends(signed_in)):
         """Approved officers. `taken` has the times that are already booked."""
-        return [{**o, "taken": taken(o["uid"])} for o in ready().officers.values() if o["status"] == "active" and (not district or o["district"] == district)]
+        return [{**o, "taken": taken(o["uid"])} for o in store.db.find("officers", status="active") if not district or o["district"] == district]
 
     @api.get("/v1/officer/me", response_model=OwnOfficer)
     def my_officer(user: dict = Depends(signed_in)):
-        o = ready().officers.get(user["uid"])
+        o = store.officer(user["uid"])
         if o is None:
             raise HTTPException(404, "There is no soil officer with this number. Please apply first.")
         return o
 
     @api.post("/v1/officer/apply", response_model=OwnOfficer, status_code=201)
     def apply(body: Apply, user: dict = Depends(signed_in)):
-        db, certificate = ready(), read_photo(body.certificate)
-        with db.lock:
-            old = db.officers.get(user["uid"])
+        uid, photo = user["uid"], read_photo(body.certificate)
+
+        def free(old):
             if old and old["status"] != "rejected":
                 raise HTTPException(409, "You already applied with this number.")
-            o = db.officers[user["uid"]] = {**body.model_dump(), "certificate": certificate, "phone": phone_of(user, body.phone), "uid": user["uid"], "status": "pending", "reason": "",
-                                            "rating": None, "reviews": 0, "visits": 0, "photo": "", "appliedAt": now(), "sample": False}
-        return o
+
+        def work(tx):
+            free(tx.get("officers", uid))
+            o = {**body.model_dump(exclude={"certificate"}), "hasCertificate": True, "phone": phone_of(user, body.phone), "uid": uid, "status": "pending", "reason": "",
+                 "rating": None, "reviews": 0, "visits": 0, "photo": "", "appliedAt": now(), "sample": False}
+            tx.put("officers", uid, o)
+            return o
+        free(store.officer(uid))  # before the upload, so a second try cannot replace the photo
+        store.files.put(certificate_path(uid), photo)
+        return store.db.run(work)
 
     @api.post("/v1/officer/profile", response_model=OwnOfficer)
     def edit(body: OfficerEdit, user: dict = Depends(signed_in)):
         """Name, district and qualification were checked by an admin, so they stay."""
-        o = ready().officers.get(user["uid"])
-        if o is None or o["status"] != "active":
-            raise HTTPException(403, "Only an approved soil officer can do this.")
-        o |= body.model_dump()
-        return o
+        def work(tx):
+            o = tx.get("officers", user["uid"])
+            if o is None or o["status"] != "active":
+                raise HTTPException(403, "Only an approved soil officer can do this.")
+            tx.patch("officers", user["uid"], body.model_dump())
+            return o | body.model_dump()
+        return store.db.run(work)
 
     return api

@@ -37,7 +37,7 @@ def _who(request: Request) -> dict:
         raise HTTPException(401, "Please sign in again.")
     if not claims or claims.get("iss") != f"https://securetoken.google.com/{settings.firebase_project}" or not claims.get("sub"):
         raise HTTPException(401, "Please sign in again.")
-    return {"uid": claims["sub"], "role": claims.get("role", "farmer"), "phone": claims.get("phone_number", "")}
+    return {"uid": claims["sub"], "role": claims.get("role", "farmer"), "phone": claims.get("phone_number", ""), "name": claims.get("name") or claims.get("email", "")}
 
 
 def admin(user: dict = Depends(signed_in)) -> dict:
