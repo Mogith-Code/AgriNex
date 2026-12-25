@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Photos and documents. The owner's uid is always in the path.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function mine(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() { return signedIn() && request.auth.token.role == 'admin'; }
+    function smallImage() { return request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/(jpeg|png)'); }
+    function smallDoc() { return smallImage() || (request.resource.size < 10 * 1024 * 1024 && request.resource.contentType == 'application/pdf'); }
+
+    match /leaves/{uid}/{file} {
+      allow read: if mine(uid) || isAdmin();
+      allow create: if mine(uid) && smallImage();
+      allow delete: if mine(uid) || isAdmin();
+    }
+    match /soilReports/{uid}/{file} {
+      allow read: if mine(uid) || isAdmin();
+      allow create: if mine(uid) && smallDoc();
+      allow delete: if isAdmin();
+    }
+    match /certificates/{uid}/{file} {
+      allow read: if mine(uid) || isAdmin();
+      allow create: if mine(uid) && smallDoc();
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,153 @@
+rules_version = '2';
+
+// AgriNex security rules.
+// Roles come from custom claims set by the backend: request.auth.token.role
+//   farmer: own data only · officer: farmers who booked them · admin: everything.
+// Plans, payments, crop advice and roles are written by the backend (Admin SDK),
+// which is not limited by these rules. The app can never write them itself.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && request.auth.token.role == 'admin'; }
+    function isOfficer() { return signedIn() && request.auth.token.role == 'officer'; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function ownsNew() { return signedIn() && request.resource.data.ownerUid == me(); }
+    function owns() { return signedIn() && resource.data.ownerUid == me(); }
+
+    // A booking id is `{officerUid}_{fieldId}`, so a rule can look it up.
+    function bookingFor(fieldId) { return /databases/$(db)/documents/bookings/$(me() + '_' + fieldId); }
+    function bookedOn(fieldId) {
+      return isOfficer() && exists(bookingFor(fieldId))
+        && get(bookingFor(fieldId)).data.status in ['accepted', 'done'];
+    }
+    function ownsField(fieldId) {
+      return get(/databases/$(db)/documents/fields/$(fieldId)).data.ownerUid == me();
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && uid == me());
+      // New accounts start as a farmer on the Free plan.
+      allow create: if signedIn() && uid == me()
+        && request.resource.data.role == 'farmer'
+        && request.resource.data.plan == 'Free'
+        && !request.resource.data.keys().hasAny(['planRenewsAt', 'groupId']);
+      allow update: if isAdmin() || (signedIn() && uid == me()
+        && changed().hasOnly(['name', 'district', 'landAcres', 'mainCrops', 'lastCrop', 'fcmTokens', 'alerts']));
+      allow delete: if isAdmin();
+    }
+
+    match /fields/{fieldId} {
+      allow read: if isAdmin() || owns() || bookedOn(fieldId);
+      // A device is linked by the backend, after it checks the QR code.
+      allow create: if ownsNew() && !('deviceId' in request.resource.data);
+      allow update: if isAdmin() || (owns() && changed().hasOnly(['name', 'crop', 'sizeAcres', 'location']));
+      allow delete: if isAdmin() || owns();
+    }
+
+    match /devices/{deviceId} {
+      allow read: if isAdmin() || owns();
+      allow write: if isAdmin();
+    }
+
+    match /soilReports/{id} {
+      allow read: if isAdmin() || owns() || (isOfficer() && resource.data.officerUid == me());
+      allow create: if validSoil(request.resource.data) && (
+        // A farmer types or uploads a report for their own field.
+        (ownsNew() && ownsField(request.resource.data.fieldId)
+          && request.resource.data.source in ['manual', 'hordi'] && !('officerUid' in request.resource.data))
+        // An officer sends a report to a farmer who booked them.
+        || (bookedOn(request.resource.data.fieldId)
+          && request.resource.data.source == 'officer'
+          && request.resource.data.officerUid == me()
+          && request.resource.data.ownerUid == get(bookingFor(request.resource.data.fieldId)).data.farmerUid));
+      allow update, delete: if isAdmin();
+    }
+    function validSoil(d) {
+      return d.N is number && d.N >= 0 && d.N <= 1000
+        && d.P is number && d.P >= 0 && d.P <= 1000
+        && d.K is number && d.K >= 0 && d.K <= 2000
+        && d.pH is number && d.pH >= 3 && d.pH <= 10
+        && d.EC is number && d.EC >= 0 && d.EC <= 20;
+    }
+
+    match /recommendations/{id} {
+      allow read: if isAdmin() || owns();
+      allow write: if isAdmin();
+    }
+
+    match /cropPlans/{id} {
+      allow read: if isAdmin() || owns();
+      allow create: if ownsNew() && ownsField(request.resource.data.fieldId);
+      allow update: if isAdmin() || (owns() && changed().hasOnly(['seasons', 'active']));
+      allow delete: if isAdmin() || owns();
+    }
+
+    match /scans/{id} {
+      allow read: if isAdmin() || owns();
+      allow create: if ownsNew() && !('expertAnswer' in request.resource.data)
+        && request.resource.data.status in ['saved', 'watching', 'expert'];
+      // Only an admin can add the expert answer.
+      allow update: if isAdmin() || (owns() && changed().hasOnly(['status'])
+        && request.resource.data.status in ['saved', 'watching', 'expert', 'treated']);
+      allow delete: if isAdmin() || owns();
+    }
+
+    match /bookings/{id} {
+      allow read: if isAdmin() || (signedIn() && me() in [resource.data.farmerUid, resource.data.officerUid]);
+      // The visit fee must be the officer's own fee; the booking fee is always LKR 100.
+      allow create: if signedIn()
+        && request.resource.data.farmerUid == me()
+        && ownsField(request.resource.data.fieldId)
+        && id == request.resource.data.officerUid + '_' + request.resource.data.fieldId
+        && officer(request.resource.data.officerUid).status == 'active'
+        && request.resource.data.visitFee == officer(request.resource.data.officerUid).visitFee
+        && request.resource.data.bookingFee == 100
+        && request.resource.data.status == 'requested';
+      allow update: if isAdmin()
+        || (isOfficer() && resource.data.officerUid == me() && changed().hasOnly(['status'])
+          && ((resource.data.status == 'requested' && request.resource.data.status in ['accepted', 'declined'])
+            || (resource.data.status == 'accepted' && request.resource.data.status == 'done')))
+        || (signedIn() && resource.data.farmerUid == me() && changed().hasOnly(['status'])
+          && resource.data.status == 'requested' && request.resource.data.status == 'cancelled');
+      allow delete: if isAdmin();
+    }
+    function officer(uid) { return get(/databases/$(db)/documents/officers/$(uid)).data; }
+
+    match /officers/{uid} {
+      allow read: if isAdmin() || (signedIn() && (uid == me() || resource.data.status == 'active'));
+      allow create: if signedIn() && uid == me() && request.resource.data.status == 'pending'
+        && !request.resource.data.keys().hasAny(['rating', 'reviews']);
+      // Officers cannot approve themselves or change their rating or qualification.
+      allow update: if isAdmin() || (signedIn() && uid == me() && changed().hasOnly(['districts', 'visitFee']));
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == me());
+      allow write: if false; // Only the backend, after it checks the PayHere signature.
+    }
+
+    match /notifications/{uid}/items/{id} {
+      allow read: if isAdmin() || (signedIn() && uid == me());
+      allow update: if signedIn() && uid == me() && changed().hasOnly(['read']);
+      allow create, delete: if isAdmin();
+    }
+
+    match /cropRules/{crop} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /alerts/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // Entries can be added but never changed.
+    match /auditLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.adminUid == me();
+      allow update, delete: if false;
+    }
+  }
+}

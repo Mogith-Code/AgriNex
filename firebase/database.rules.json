@@ -1,0 +1,37 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "devices": {
+      "$deviceId": {
+        "ownerUid": {
+          ".read": "auth != null && (auth.token.role === 'admin' || data.val() === auth.uid)",
+          ".write": "auth != null && auth.token.role === 'admin'"
+        },
+        "live": {
+          ".read": "auth != null && (auth.token.role === 'admin' || data.parent().child('ownerUid').val() === auth.uid)",
+          ".write": "auth != null && auth.token.deviceId === $deviceId",
+          ".validate": "newData.hasChildren(['pump', 'mode', 'ts'])"
+        },
+        "commands": {
+          ".read": "auth != null && (auth.token.role === 'admin' || auth.token.deviceId === $deviceId || data.parent().child('ownerUid').val() === auth.uid)",
+          ".write": "auth != null && (auth.token.role === 'admin' || data.parent().child('ownerUid').val() === auth.uid)",
+          "mode": { ".validate": "newData.val() === 'auto' || newData.val() === 'manual_on' || newData.val() === 'manual_off'" },
+          "target": {
+            ".validate": "newData.hasChildren(['0', '1']) && newData.child('0').val() < newData.child('1').val()",
+            "0": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "1": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "$other": { ".validate": false }
+          },
+          "waterMinutes": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
+          "ts": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+        "history": {
+          ".read": "auth != null && (auth.token.role === 'admin' || data.parent().child('ownerUid').val() === auth.uid)",
+          "$ts": { ".write": "auth != null && auth.token.deviceId === $deviceId && !data.exists()" }
+        }
+      }
+    }
+  }
+}
