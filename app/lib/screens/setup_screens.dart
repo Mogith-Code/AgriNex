@@ -11,18 +11,13 @@ import '../services/dummy_services.dart';
 import '../services/models.dart';
 import 'crop_screens.dart' show num1;
 import 'home_screens.dart' show lastSeenText;
+import 'entry_screens.dart' show enterWith;
 import 'live_parts.dart';
 
-/// F01–F18: splash, onboarding, sign-in, profile, plan, payment and device link.
+/// F06–F18: SMS code, profile, plan, payment and device link.
 final Map<String, WidgetBuilder> setupScreens = {
-  'F01': (_) => _Splash(),
-  'F02': (_) => _Onboarding(0),
-  'F03': (_) => _Onboarding(1),
-  'F04': (_) => _Onboarding(2),
-  'F05': (_) => _Register(),
   'F06': (_) => _VerifyPhone(),
   'F07': (_) => _VerifyPhone(startWithError: true),
-  'F08': (_) => SignIn(),
   'F09': _profile,
   'F10': _choosePlan,
   'F11': (_) => _Payment(),
@@ -42,126 +37,14 @@ bool validPhone(String p) => RegExp(r'^0?7\d{8}$').hasMatch(p.replaceAll(RegExp(
 
 void codeSentToast(BuildContext c) => toast(c, AppConfig.dummyAuth ? 'Demo mode: your code is ${DummyAuth.code}' : 'Code sent');
 
-class _Splash extends StatefulWidget {
-  const _Splash();
+/// F05 with PHONE_SIGN_IN=true.
+class PhoneRegister extends StatefulWidget {
+  const PhoneRegister({super.key});
   @override
-  State<_Splash> createState() => _SplashState();
+  State<PhoneRegister> createState() => _RegisterState();
 }
 
-class _SplashState extends State<_Splash> {
-  Timer? _t;
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted) app.signedIn ? reset(context, app.homeScreen) : swap(context, 'F02');
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: C.white,
-        body: Stack(alignment: Alignment.center, children: [
-          const Center(child: FullLogo(size: 240)),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 340),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: C.forest, backgroundColor: C.line)),
-                gap(12),
-                Text('Preparing your farm', style: T.foot.ink2),
-              ]),
-            ),
-          ),
-        ]),
-      );
-}
-
-class _Onboarding extends StatelessWidget {
-  const _Onboarding(this.step);
-  final int step;
-  static const _pages = [
-    (Ic.seedling, 'Know what to plant next', 'AgriNex reads your soil and tells you the best crop after every harvest.'),
-    (Ic.droplet, 'Water automatically', 'Our field device turns the pump on when the soil is dry and off when it has enough water.'),
-    (Ic.camera, 'Spot leaf disease early', 'Take a photo of a sick leaf and get the disease name and what to do.'),
-  ];
-  @override
-  Widget build(BuildContext context) {
-    final (icon, title, text) = _pages[step];
-    final last = step == 2;
-    return Scaffold(
-      backgroundColor: C.bg,
-      body: Column(children: [
-        SizedBox(height: MediaQuery.paddingOf(context).top),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(children: [
-              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: _Art(step, icon)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-                child: Column(children: [Text(title, style: T.title1, textAlign: TextAlign.center), gap(12), Text(text, style: T.body.ink2, textAlign: TextAlign.center)]),
-              ),
-            ]),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.paddingOf(context).bottom + 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: spaced([
-                for (var i = 0; i < 3; i++)
-                  Container(width: i == step ? 24 : 8, height: 8, decoration: BoxDecoration(color: i == step ? C.forest : const Color(0xFFC8D5C4), borderRadius: BorderRadius.circular(4))),
-              ], 8),
-            ),
-            gap(16),
-            Button(last ? 'Get Started' : 'Next', onTap: () => open(context, last ? 'F05' : 'F0${step + 3}')),
-            gap(8),
-            Button('Skip', kind: Btn.text, onTap: () => open(context, 'F05')),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-class _Art extends StatelessWidget {
-  const _Art(this.step, this.icon);
-  final int step;
-  final Ic icon;
-  Widget _hill(Color c, double w, double h) => Container(width: w, height: h, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.all(Radius.elliptical(w / 2, h / 2))));
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 380,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(32), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFDDF2EE), Color(0xFFEAF6D6)])),
-        child: Stack(children: [
-          Positioned(left: 32, top: 40, child: Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0x99F2A93B), shape: BoxShape.circle))),
-          Positioned(left: -48, bottom: -64, child: _hill(const Color(0xFF8DCB72), 288, 192)),
-          Positioned(right: -70, bottom: -80, child: _hill(const Color(0xFF5FA85D), 320, 208)),
-          Positioned(top: 96, left: 0, right: 0, child: Center(child: Container(width: 128, height: 128, alignment: Alignment.center, decoration: const BoxDecoration(color: C.white, shape: BoxShape.circle), child: AppIcon(icon, size: 64, stroke: 1.4)))),
-          if (step == 1) ...[
-            Positioned(left: 56, bottom: 40, child: Container(width: 96, height: 80, decoration: const BoxDecoration(color: C.forest, borderRadius: BorderRadius.vertical(top: Radius.circular(12))))),
-            Positioned(left: 102, bottom: 96, child: Container(width: 4, height: 40, color: C.teal)),
-          ],
-          if (step == 2) Positioned(right: 48, bottom: 32, child: Transform.rotate(angle: -.21, child: const AppIcon(Ic.leaf, size: 88, stroke: 1.4, color: C.lime))),
-        ]),
-      );
-}
-
-class _Register extends StatefulWidget {
-  const _Register();
-  @override
-  State<_Register> createState() => _RegisterState();
-}
-
-class _RegisterState extends State<_Register> {
+class _RegisterState extends State<PhoneRegister> {
   String _phone = '';
   String? _error;
   bool _busy = false;
@@ -177,8 +60,8 @@ class _RegisterState extends State<_Register> {
         app.codeError = false;
       });
       if (app.services.auth.verifiedByPhone) {
-        final role = await app.services.auth.verify(_phone, '');
-        if (mounted) _entered(context, role, newAccount: true);
+        final a = await app.services.auth.verify(_phone, '');
+        if (mounted && a != null) await enterWith(context, a, newAccount: true);
         return;
       }
       codeSentToast(context);
@@ -212,16 +95,6 @@ class _RegisterState extends State<_Register> {
           ])),
         ],
       );
-}
-
-/// Opens the right screen after the code was correct.
-void _entered(BuildContext context, Role? role, {bool newAccount = false}) {
-  if (role == null || !context.mounted) return;
-  final known = app.enter(role, app.phone);
-  if (role == Role.officer) return reset(context, 'O04');
-  if (known && !newAccount) return reset(context, app.homeScreen);
-  app.update(() => app.settingUp = true);
-  reset(context, 'F09');
 }
 
 /// Counts down from 45 seconds, then lets the person ask for a new code.
@@ -288,10 +161,10 @@ class _VerifyPhoneState extends State<_VerifyPhone> {
     if (_code.length < 6) return setState(() => _error = true);
     setState(() => _busy = true);
     try {
-      final role = await app.services.auth.verify(app.phone, _code);
+      final a = await app.services.auth.verify(app.phone, _code);
       if (!mounted) return;
-      if (role == null) return setState(() => _error = true);
-      _entered(context, role, newAccount: true);
+      if (a == null) return setState(() => _error = true);
+      await enterWith(context, a, newAccount: true);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -321,15 +194,15 @@ class _VerifyPhoneState extends State<_VerifyPhone> {
       );
 }
 
-/// Shared by the farmer (F08) and the soil officer (O02).
-class SignIn extends StatefulWidget {
-  const SignIn({super.key, this.officer = false});
+/// F08 and O02 with PHONE_SIGN_IN=true.
+class PhoneSignIn extends StatefulWidget {
+  const PhoneSignIn({super.key, this.officer = false});
   final bool officer;
   @override
-  State<SignIn> createState() => _SignInState();
+  State<PhoneSignIn> createState() => _SignInState();
 }
 
-class _SignInState extends State<SignIn> {
+class _SignInState extends State<PhoneSignIn> {
   late String _phone = AppConfig.dummyAuth ? (widget.officer ? '71 234 5678' : '77 123 4567') : '';
   String _code = '';
   String? _phoneError, _codeError;
@@ -352,19 +225,11 @@ class _SignInState extends State<SignIn> {
     if (_code.length < 6 && !app.services.auth.verifiedByPhone) return setState(() => _codeError = 'Enter the 6-digit code we sent you');
     setState(() => _busy = true);
     try {
-      final role = await app.services.auth.verify(_phone, _code);
+      final a = await app.services.auth.verify(_phone, _code);
       if (!mounted) return;
-      if (role == null) return setState(() => _codeError = 'Wrong code, try again');
-      if (app.liveVisits && (widget.officer || role == Role.officer)) {
-        app.phone = _phone;
-        final to = await app.enterOfficer(_phone);
-        if (!mounted) return;
-        if (to == null) return setState(() => _phoneError = 'This number is not an approved soil officer');
-        return reset(context, to);
-      }
-      if (widget.officer && role != Role.officer) return setState(() => _phoneError = 'This number is not an approved soil officer');
-      app.phone = _phone;
-      _entered(context, role);
+      if (a == null) return setState(() => _codeError = 'Wrong code, try again');
+      final no = await enterWith(context, a, officer: widget.officer);
+      if (no != null && mounted) setState(() => _phoneError = no);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -414,6 +279,7 @@ Widget _profile(BuildContext context) => AppScreen(
       pinned: [
         Button('Continue', onTap: () {
           if (app.name.trim().isEmpty) return toast(context, 'Please enter your name');
+          if (!validPhone(app.phone)) return toast(context, 'Enter a mobile number like 77 123 4567');
           if (app.landAcres <= 0 || app.landAcres > 1000) return toast(context, 'Please enter your land size in acres');
           app.update(() {});
           app.syncProfile();
@@ -424,6 +290,8 @@ Widget _profile(BuildContext context) => AppScreen(
       children: [
         Field('Full name', value: app.name, onChanged: (v) => app.name = v),
         gap(16),
+        // With the SMS code the number is already proven.
+        if (!AppConfig.phoneSignIn) ...[Field('Mobile number', prefix: '+94', value: app.phone, placeholder: '77 123 4567', number: true, help: 'Soil officers use this number to call you about a visit.', onChanged: (v) => app.phone = v), gap(16)],
         Field('District', value: app.district, icon: Ic.pin, onTap: () async {
           final d = await pick(context, 'District', districts);
           if (d != null) app.update(() => app.district = d);

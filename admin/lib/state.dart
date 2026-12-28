@@ -1,5 +1,6 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'admin_auth.dart';
 import 'admin_service.dart';
 import 'review_service.dart';
 
@@ -87,21 +88,29 @@ class Audit {
 }
 
 class AdminState extends ChangeNotifier {
-  AdminState({ReviewService? reviews, AdminService? remote}) : remote = remote ?? (AppConfig.dummyAdmin ? null : AdminService(url: AppConfig.apiBaseUrl, devicesUrl: AppConfig.dummyDevice ? '' : AppConfig.rtdbUrl, headers: _dev)), reviews = reviews ?? (AppConfig.dummyExpert ? null : ReviewService(url: AppConfig.apiBaseUrl, headers: _dev)) {
+  factory AdminState({AdminAuth? auth, ReviewService? reviews, AdminService? remote}) {
+    const api = AppConfig.apiBaseUrl;
+    final a = auth ?? (AppConfig.dummyAuth ? DummyAdminAuth() : FirebaseAdminAuth());
+    return AdminState._(
+      a,
+      remote ?? (AppConfig.dummyAdmin ? null : AdminService(url: api, devicesUrl: AppConfig.dummyDevice ? '' : AppConfig.rtdbUrl, headers: a.headers)),
+      reviews ?? (AppConfig.dummyExpert ? null : ReviewService(url: api, headers: a.headers)),
+    );
+  }
+  AdminState._(this.auth, this.remote, this.reviews) {
     if (AppConfig.dummyData) _sample();
     if (live) {
       for (final list in [farmers, devices, applications, activeOfficers, rules, alerts, audit, payments]) {
         list.clear();
       }
     }
-    if (this.reviews != null) {
+    if (reviews != null) {
       scans.clear();
       scansWaiting = 0;
     }
   }
 
-  /// With the dummy sign-in the development server believes who we say we are.
-  static const _dev = {if (AppConfig.dummyAuth) ...{'X-Dev-User': 'admin-1', 'X-Dev-Role': 'admin'}};
+  final AdminAuth auth;
 
   /// Null = the sample data of the design.
   final AdminService? remote;
@@ -207,6 +216,32 @@ class AdminState extends ChangeNotifier {
   }
 
   bool signedIn = false;
+
+  /// Throws a [SignInError].
+  Future<void> signIn(String email, String password) async {
+    await auth.signIn(email, password);
+    if (live) {
+      await refresh();
+      if (failed) throw const SignInError('Could not reach the AgriNex server. Please try again.');
+    }
+    signedIn = true;
+  }
+
+  /// True when this browser is still signed in.
+  Future<bool> restore() async {
+    if (!await auth.restore()) return false;
+    if (live) await refresh();
+    return signedIn = !failed;
+  }
+
+  Future<void> signOut() async {
+    signedIn = false;
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // Firebase was never started.
+    }
+  }
   final farmers = <Farmer>[];
   final devices = <FieldDevice>[];
   final applications = <Application>[];

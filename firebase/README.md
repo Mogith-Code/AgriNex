@@ -25,7 +25,7 @@ Sample people for a demo (never in a project with real people, the script stops 
 backend/.venv/Scripts/python tool/firebase_people.py seed --project my-project
 ```
 
-Add the sample phone numbers as **test phone numbers** in the console. They are made up, and a real person may own such a number. `remove` instead of `seed` takes the sample people out again.
+It asks for one password for all of them, and saves it nowhere else. They sign in with `farmer-1@agrinex.example`, `officer-1@agrinex.example` and so on. Nobody can own these addresses. `remove` instead of `seed` takes the sample people out again.
 
 ## Tests
 

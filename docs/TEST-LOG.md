@@ -1,5 +1,52 @@
 # Test log
 
+## Phase 7b – Google and email sign-in, new entry screens (28 December 2026)
+
+| Check | Result |
+|---|---|
+| `flutter analyze` on app and admin | No issues |
+| App tests | 388 passed (21 new) |
+| Admin tests | 70 passed (2 new) |
+| Backend tests, records in memory | 146 passed (4 new) |
+| Backend tests on the Firebase emulators (Firestore and sign-in) | 86 passed, 1 skipped |
+| Security rules in the Firebase emulators | 32 passed |
+| Firmware rules and device simulator | 23 passed |
+| Text of the 13 changed or new screens compared with Figma | 121 of 122 texts match. The last one is the hidden password |
+| Text of all 102 frames compared with Figma | 2,614 of 2,698 texts match |
+| Android app (test build) | Builds, and runs on a Pixel 9 emulator with Android 15 |
+
+Tried by hand on the Android emulator: the three entry pages, a wrong password, Google sign-in, closing and opening again, sign-out, a new email account with its profile, the soil officer's sign-in and "Forgot password". The emulator is slow: the test build needs about 10 seconds to start there.
+
+### New in this phase
+
+- Sign-in with Google or with email and a password, "Forgot password" and stay signed in. SMS codes are off (`PHONE_SIGN_IN=false`), because real SMS are not free.
+- F02–F04 have drawn plants that move. Tap to grow the plant, water it or scan the leaf. Swipe, Next, Skip and Back work.
+- New screens F08A, F08B, F08C and O01A. The mobile number is now typed on F09.
+- Admin A01 and A02: one card on a full picture. The sign-in is connected to Firebase and lets only admins in.
+- A farmer who signs in on a new phone gets the saved profile back.
+- A soil officer who waits for approval sees O03 again at the next start.
+- `tool/firebase_defines.py` turns the files of the Firebase console into settings.
+
+### What is real and what is sample
+
+| Real | Sample or simulated |
+|---|---|
+| Screens, checks, and the code for Firebase sign-in | In the demo no password is checked, and the Google button opens a sample person |
+| Backend, database code and security rules, tested in emulators | All people, readings, payments and alerts in the demo |
+
+A typed mobile number is not proven. The app shows it to the soil officer, but it never decides who somebody is.
+
+### Not tested yet
+
+- The real Google and email sign-in in both apps, and the reset email. They need the team's Firebase project.
+- Everything under "Not tested yet" of Phase 7: PayHere sandbox, push messages, a real phone, a release build, an iPhone and real ESP32 hardware.
+
+### Differences from Figma, on purpose
+
+- The Google logo in Figma is a placeholder. The app uses Google's own logo, as Google asks.
+- O02: "Forgot password?" added. Officers can forget it too.
+- A01: "Demo mode: no password needed" shows only in the demo.
+
 ## Phase 7 – Ready for the demo (26 December 2026)
 
 | Check | Result |
@@ -50,7 +97,6 @@ Problems found on Android and fixed:
 
 ### Still open
 
-- The admin panel's sign-in with email needs Firebase.
 - Broadcasts at a later time need a scheduler.
 - The booking fee is shown but not collected.
 

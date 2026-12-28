@@ -8,13 +8,15 @@ import '../services/leaf_photo.dart' show readPhoto;
 import '../services/models.dart';
 import 'account_screens.dart' show UnreadDot, noticesScreen;
 import 'crop_screens.dart' show SoilForm, num1;
+import 'entry_screens.dart' show OfficerAccountScreen, SignIn;
 import 'home_screens.dart' show partOfDay;
 import 'live_parts.dart';
-import 'setup_screens.dart' show SignIn, districts, validPhone;
+import 'setup_screens.dart' show districts, validPhone;
 
 /// O01–O13: the soil officer role.
 final Map<String, WidgetBuilder> officerScreens = {
   'O01': (_) => _Apply(),
+  'O01A': (_) => OfficerAccountScreen(),
   'O02': (_) => SignIn(officer: true),
   'O03': _waiting,
   'O04': (_) => LiveRefresh(child: Builder(builder: _home)),
@@ -123,11 +125,19 @@ class _ApplyState extends State<_Apply> {
     }
     if (!_file) return toast(context, 'Please add your certificate first');
     if (_live) {
-      // The number becomes the account, so it must be proven first.
-      if (!await provePhone(context, _phone)) return;
-      app.phone = _phone;
+      if (AppConfig.phoneSignIn) {
+        // The number is the account, so it must be proven first.
+        final a = await provePhone(context, _phone);
+        if (a == null) return;
+        app.applicant = a;
+      }
+      if (app.applicant == null) {
+        if (!mounted) return;
+        toast(context, 'Please create your account first');
+        return open(context, 'O01A');
+      }
       final a = await app.services.visits!.apply(OfficerAccount(name: _name.trim(), phone: '0${_phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp('^0'), '')}', district: _district, areas: _areas.trim(), qualification: _qualification.trim(), fee: fee, status: 'pending'), _certificate!);
-      app.update(() => app.me = a);
+      await app.applied(a);
     }
     if (mounted) open(context, 'O03');
   }
@@ -201,7 +211,7 @@ Widget _waiting(BuildContext context) {
       gap(24),
       if (app.liveVisits) ...[
         ActionButton('Check again', run: () async {
-          final to = await app.enterOfficer(app.phone);
+          final to = app.applicant == null ? null : await app.enterOfficer(app.applicant!);
           if (!context.mounted) return;
           to == 'O04' ? reset(context, 'O04') : toast(context, 'Your application is still being reviewed');
         }),

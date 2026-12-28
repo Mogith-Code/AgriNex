@@ -5,9 +5,11 @@
     python tool/firebase_people.py admin  --project my-project --email name@example.com
 
 Run it with the backend's Python after `gcloud auth application-default login`. No key file is needed.
-The sample phone numbers must also be added as *test phone numbers* in the Firebase console, so no SMS is sent.
+Sample people sign in with <uid>@agrinex.example, e.g. farmer-1@agrinex.example. Nobody can own such an address.
+`seed` asks for one password for all of them. It is sent to Firebase and saved nowhere else.
 """
 import argparse
+import getpass
 import json
 import os
 import sys
@@ -49,23 +51,25 @@ class Accounts:
         self.call(":update", {"localId": uid, "customAttributes": json.dumps({"role": role})})
 
 
-def international(phone: str) -> str:
-    return "+94" + phone.lstrip("0")
+def sample_email(uid: str) -> str:
+    return f"{uid}@agrinex.example"
 
 
-def seed(db, accounts: Accounts, path: Path = SEED) -> int:
+def seed(db, accounts: Accounts, password: str, path: Path = SEED) -> int:
+    if len(password) < 8:
+        raise SystemExit("Please use at least 8 characters.")
     real = [f["uid"] for f in db.find("users") if not f.get("sample")] + [o["uid"] for o in db.find("officers") if not o.get("sample")]
     if real:
         raise SystemExit(f"This project already has {len(real)} real people. Sample people do not belong there.")
     data = json.loads(path.read_text(encoding="utf8"))
     people = data["farmers"] + data["officers"]
     for p in people:
-        there = accounts.find(phoneNumber=[international(p["phone"])])
+        there = accounts.find(email=[sample_email(p["uid"])])
         if there and there["localId"] != p["uid"]:
-            raise SystemExit(f"{p['phone']} is used by another account. Nothing was changed.")
+            raise SystemExit(f"{sample_email(p['uid'])} is used by another account. Nothing was changed.")
     for p in people:
         if not accounts.find(localId=[p["uid"]]):
-            accounts.call("", {"localId": p["uid"], "phoneNumber": international(p["phone"]), "displayName": f"{p['name']} (sample)"})
+            accounts.call("", {"localId": p["uid"], "email": sample_email(p["uid"]), "password": password, "displayName": f"{p['name']} (sample)"})
     People(db, None).seed(path)
     # The sample admin has no sign-in. A real admin is made with `admin --email`.
     for uid in data["admins"]:
@@ -108,4 +112,5 @@ if __name__ == "__main__":
         make_admin(db, accounts, a.email)
         print("Done. The admin must sign out and in again.")
     else:
-        print({"seed": seed, "remove": remove}[a.what](db, accounts), "sample people", "added." if a.what == "seed" else "removed.")
+        n = seed(db, accounts, getpass.getpass("Password for the sample people: ")) if a.what == "seed" else remove(db, accounts)
+        print(n, "sample people", "added." if a.what == "seed" else "removed.")

@@ -25,13 +25,15 @@ flutter run
 Same for `admin`, with `flutter run -d chrome`.
 In a browser you can open any screen by its Figma ID, for example `/#/F19` or `/#/A03`.
 
-Demo sign-in, always with the code `123456`:
+Demo sign-in. Nothing is checked, any password with 8 or more characters works:
 
-| Number | Opens |
+| Email | Opens |
 |---|---|
-| `77 123 4567` | The sample farmer of the design |
-| `71 234 5678` | The soil officer |
-| Any other number | A new, empty account on the Free plan |
+| `mogith@agrinex.lk`, or "Continue with Google" | The sample farmer of the design |
+| `renujaan@agrinex.lk`, or Google on "I am a soil officer" | The soil officer |
+| Any other email | A new, empty account on the Free plan |
+
+A shorter password shows "Wrong email or password". The admin panel needs no password in the demo.
 
 The app remembers who is signed in, the profile, the plan and the payments on the phone.
 Demo payment: Card works, Mobile wallet fails, so both result screens can be shown.
@@ -53,7 +55,7 @@ This is a test build: bigger and a little slower than a store app. The normal `f
 | Switch | Controls |
 |---|---|
 | `USE_DUMMY` | All of the ones below at once |
-| `DUMMY_AUTH` | Sign-in (Firebase phone code) |
+| `DUMMY_AUTH` | Sign-in with Google or email (Firebase) |
 | `DUMMY_PAYMENTS` | PayHere |
 | `DUMMY_NOTICES` | Notifications from the backend. Push messages also need `DUMMY_AUTH=false` |
 | `DUMMY_DATA` | Database records |
@@ -131,25 +133,39 @@ cd admin; flutter run -d chrome --dart-define=DUMMY_ADMIN=false --dart-define=DU
 ```
 
 1. As a farmer: Crops → Get a soil test → Soil officer → Book.
-2. As the soil officer: sign in with `71 234 5678`, accept the request and send the report.
+2. As the soil officer: I am a soil officer → Continue with Google. Accept the request and send the report.
 3. In the admin panel: approve officers, pause a farmer, change a crop rule or send an alert.
 
 The backend starts with a few sample people from `seed/demo.json`. The admin panel marks them "Sample". Set `SEED=false` in the backend to start empty.
 
-## Add Firebase later
+## Add Firebase
 
-1. Make the Firebase project, switch on Phone sign-in and add test phone numbers.
-2. Add an Android app with the ID `lk.agrinex.app`, and an iPhone app.
-3. Start the app with the values from the project settings. These values are not secret.
+People sign in with Google or with email and a password. Both are free, no SMS is sent. Admins use email only.
+
+1. Make the Firebase project. Under Authentication switch on **Google** and **Email/Password**.
+2. Add an Android app with the ID `lk.agrinex.app` and the SHA-1 of the PC that builds the app. Save its `google-services.json` in `app/android/app/`.
+3. Add a web app for the admin panel. Save its `firebaseConfig` block in a text file.
+4. Turn both files into settings:
 
 ```powershell
-flutter run --dart-define=DUMMY_AUTH=false --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
+python tool/firebase_defines.py --web web-config.txt
 ```
 
-4. Follow [firebase/README.md](firebase/README.md) to put the security rules, the first admin and the sample people in the project.
-5. Start the backend with `FIREBASE_PROJECT_ID` and without `DUMMY_AUTH`. It then keeps everything in Firestore. `STORAGE_BUCKET` is needed for photos.
+5. Start the app, and the admin panel:
 
-The admin panel's own sign-in with email still has to be connected to Firebase.
+```powershell
+cd app; flutter run --dart-define=DUMMY_AUTH=false --dart-define-from-file=firebase.defines.json
+```
+```powershell
+cd admin; flutter run -d chrome --dart-define=DUMMY_AUTH=false --dart-define-from-file=firebase.defines.json
+```
+
+6. Follow [firebase/README.md](firebase/README.md) to put the security rules, the first admin and the sample people in the project.
+7. Start the backend with `FIREBASE_PROJECT_ID` and without `DUMMY_AUTH`. It then keeps everything in Firestore. `STORAGE_BUCKET` is needed for photos.
+
+An iPhone also needs the iOS client ID in `app/ios/Runner/Info.plist` (`GIDClientID` and its URL scheme).
+
+`PHONE_SIGN_IN=true` brings back the sign-in with an SMS code. Real SMS need a paid Firebase plan.
 
 ## Tests
 

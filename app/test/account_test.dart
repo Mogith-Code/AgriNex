@@ -83,6 +83,25 @@ void main() {
       c.dispose();
     });
 
+    test('an email account keeps its own data, whatever number is typed', () async {
+      final a = start()..enter(Role.farmer, '', id: 'a@example.com', name: 'From Google');
+      expect(a.name, 'From Google');
+      a.update(() {
+        a.phone = '77 999 0000';
+        a.name = 'Farmer A';
+        a.settingUp = false;
+      });
+      a.dispose();
+      final b = start();
+      await b.start();
+      expect([b.signedIn, b.accountId, b.phone, b.name], [true, 'a@example.com', '77 999 0000', 'Farmer A']);
+      await b.signOut();
+      // Another person who types the same number does not get in.
+      expect(b.enter(Role.farmer, '77 999 0000', id: 'b@example.com'), isFalse);
+      expect(b.name, '');
+      b.dispose();
+    });
+
     test('an unfinished profile continues, an officer goes to the officer app', () async {
       final a = start()..enter(Role.farmer, '77 999 0000');
       a.update(() => a.settingUp = true);
@@ -114,6 +133,8 @@ void main() {
     test('the development user never contains the phone number', () async {
       final auth = DummyAuth()..as('77 999 0000');
       expect((await auth.headers())['X-Dev-User'], isNot(contains('999')));
+      auth.as('a@example.com');
+      expect((await auth.headers())['X-Dev-User'], matches(r'^farmer-\d+$'));
       auth.as('77 123 4567');
       expect((await auth.headers())['X-Dev-User'], 'farmer-1');
     });

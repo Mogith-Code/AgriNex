@@ -100,3 +100,20 @@ def test_real_sign_in_uses_the_role_and_name_of_the_token(locked, monkeypatch):
     assert [f["name"] for f in locked.get("/v1/admin/farmers", headers=h).json()] == ["F"]
     locked.post("/v1/admin/farmers/u/suspend", headers=h)
     assert locked.get("/v1/admin/farmers", headers=h).status_code == 403
+
+
+def test_an_email_account_needs_a_real_looking_mobile_number(locked, monkeypatch):
+    who = {"sub": "mail-user", "email": "a@example.com", "iss": "https://securetoken.google.com/test-project"}
+    monkeypatch.setattr("app.auth.verify", lambda *_: who)
+    h, body = {"Authorization": "Bearer x"}, {"name": "F", "district": "Kandy", "landAcres": 2, "lastCrop": "Carrot"}
+    assert locked.get("/v1/profile", headers=h).status_code == 404
+    for wrong in ("", "0112345678", "77 123", "07712345678"):
+        assert locked.post("/v1/profile", headers=h, json={**body, "phone": wrong}).status_code == 422
+    for typed in ("77 000 0000", "0770000000", "+94 77 000 0000"):
+        assert locked.post("/v1/profile", headers=h, json={**body, "phone": typed}).status_code == 204
+        assert locked.get("/v1/profile", headers=h).json()["phone"] == "0770000000"
+    # Only an SMS sign-in proves a number, so it wins over the typed one.
+    who["phone_number"] = "+94712345678"
+    locked.post("/v1/profile", headers=h, json={**body, "phone": "0770000000"})
+    me = locked.get("/v1/profile", headers=h).json()
+    assert me["phone"].endswith("712345678") and (me["name"], me["landAcres"], me["lastCrop"]) == ("F", 2, "Carrot")

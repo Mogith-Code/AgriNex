@@ -32,6 +32,9 @@ class AppState extends ChangeNotifier {
   Role role = Role.farmer;
   String phone = AppConfig.dummyAuth ? '77 123 4567' : '';
   bool codeError = false;
+
+  /// Who is signed in. The saved data of this phone is kept under it.
+  String accountId = '';
   String name = '';
 
   /// The sample farmer of the design, with sample payments, scans and notifications.
@@ -170,7 +173,7 @@ class AppState extends ChangeNotifier {
   // ---------- Account ----------
 
   static String _digits(String phone) => phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0'), '');
-  String get _key => 'account.${_digits(phone)}';
+  String get _key => 'account.$accountId';
 
   /// The starting point of an account: the sample farmer, or an empty one on the Free plan.
   void _newAccount({required bool demo}) {
@@ -215,7 +218,7 @@ class AppState extends ChangeNotifier {
     store.write(
         _key,
         jsonEncode({
-          'demo': demo, 'sampleTime': sampleTime, 'name': name, 'district': district, 'landAcres': landAcres, 'mainCrops': [...mainCrops], 'lastCrop': lastCrop,
+          'phone': phone, 'demo': demo, 'sampleTime': sampleTime, 'name': name, 'district': district, 'landAcres': landAcres, 'mainCrops': [...mainCrops], 'lastCrop': lastCrop,
           'plan': plan, 'planYearly': planYearly, 'renewsAt': renewsAt?.toIso8601String(), 'payments': payments, 'notices': notices.take(50).toList(),
           'freeScansUsed': freeScansUsed, 'scanMonth': _scanMonth, 'adviceUsed': [...adviceUsed], 'hasDevice': hasDevice, 'deviceId': deviceId, 'fieldName': fieldName, 'alerts': alerts, 'settingUp': settingUp,
         }));
@@ -230,6 +233,7 @@ class AppState extends ChangeNotifier {
       List<Map<String, dynamic>> list(String k) => (j[k] as List).cast<Map<String, dynamic>>();
       sampleTime = j['sampleTime'] as bool;
       name = j['name'] as String;
+      if (j['phone'] case final String p when p.isNotEmpty) phone = p;
       district = j['district'] as String;
       landAcres = (j['landAcres'] as num).toDouble();
       mainCrops = {...(j['mainCrops'] as List).cast<String>()};
@@ -256,15 +260,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// After the code was right. Returns false for a new farmer, who still needs a profile.
-  bool enter(Role role, String phone) {
+  /// After the sign-in. Returns false for a new farmer, who still needs a profile.
+  /// Without an [id] the phone number is the account.
+  bool enter(Role role, String phone, {String? id, String name = ''}) {
     this.phone = phone;
+    accountId = id ?? _digits(phone);
     this.role = role;
     codeError = false;
     var known = true;
     if (role == Role.farmer && !_read()) {
-      known = AppConfig.dummyAuth && AppConfig.dummyData && _digits(phone) == DummyAuth.farmerPhone;
+      known = AppConfig.dummyAuth && AppConfig.dummyData && accountId == DummyAuth.farmerPhone;
       _newAccount(demo: known);
+      if (!known) this.name = name;
     }
     if (role == Role.officer && liveVisits) {
       _sampleOfficer();
@@ -272,10 +279,34 @@ class AppState extends ChangeNotifier {
       notices = [];
     }
     signedIn = true;
-    if (AppConfig.dummyAuth) store.write('session', jsonEncode([phone, role.name]));
+    if (AppConfig.dummyAuth) store.write('session', jsonEncode([phone, role.name, accountId]));
+    store.write('officer', role == Role.officer ? accountId : null);
     update(() {});
     unawaited(_online());
-    return known && name.trim().isNotEmpty;
+    return known && this.name.trim().isNotEmpty;
+  }
+
+  /// Fills in the profile that this farmer saved before, on another phone. False = there is none.
+  Future<bool> loadProfile() async {
+    if (!liveVisits) return false;
+    final who = accountId, p = await services.visits!.profile();
+    if (p == null || who != accountId) return false;
+    update(() {
+      name = p.name;
+      if (p.phone.isNotEmpty) phone = p.phone.replaceFirst(RegExp(r'^(0|\+94)'), '');
+      district = p.district;
+      landAcres = p.acres;
+      if (p.lastCrop.isNotEmpty) lastCrop = p.lastCrop;
+      if (p.deviceId case final id?) {
+        deviceId = id;
+        fieldName = p.fieldName;
+        hasDevice = true;
+        device.use(id);
+      }
+      settingUp = false;
+    });
+    unawaited(refreshAccount());
+    return true;
   }
 
   /// True when a soil officer was signed in, but the server could not be reached at the start.
@@ -288,21 +319,23 @@ class AppState extends ChangeNotifier {
       var who = await services.auth.restore().timeout(const Duration(seconds: 6));
       final auth = services.auth;
       if (who == null && auth is DummyAuth) {
-        if (jsonDecode(store.read('session') ?? 'null') case [final String phone, final String role]) {
-          auth.as(phone);
-          who = (phone, roleNamed(role));
+        if (jsonDecode(store.read('session') ?? 'null') case [final String phone, final String role, ...final rest]) {
+          final id = rest.firstOrNull as String? ?? _digits(phone);
+          auth.as(id);
+          who = Account(id, phone: phone, role: roleNamed(role));
         }
       }
       if (who == null) return;
-      if (liveVisits && who.$2 == Role.officer) {
+      // The phone remembers a soil officer who still waits for the approval.
+      if (liveVisits && (who.role == Role.officer || store.read('officer') == who.id)) {
         try {
-          await enterOfficer(who.$1).timeout(const Duration(seconds: 8));
+          await enterOfficer(who).timeout(const Duration(seconds: 8));
         } catch (_) {
           startFailed = true;
         }
         return;
       }
-      enter(who.$2, who.$1);
+      enter(who.role, who.phone, id: who.id, name: who.name);
     } catch (_) {
       // Not signed in, or no internet. The person can sign in again.
     }
@@ -311,7 +344,7 @@ class AppState extends ChangeNotifier {
   /// The first screen after the splash.
   String get homeScreen {
     if (startFailed) return 'F67';
-    if (!signedIn) return 'F02';
+    if (!signedIn) return me == null ? 'F02' : 'O03';
     if (role == Role.officer) return 'O04';
     if (name.trim().isEmpty) return 'F09';
     // A paid plan must not lead to the payment again.
@@ -333,6 +366,7 @@ class AppState extends ChangeNotifier {
       // Firebase was never started.
     }
     await store.write('session', null);
+    await store.write('officer', null);
     signedIn = false;
     role = Role.farmer;
     codeError = false;
@@ -341,6 +375,8 @@ class AppState extends ChangeNotifier {
     _newAccount(demo: AppConfig.dummyData);
     _sampleOfficer();
     phone = AppConfig.dummyAuth ? '77 123 4567' : '';
+    accountId = '';
+    applicant = null;
     notifyListeners();
   }
 
@@ -413,15 +449,26 @@ class AppState extends ChangeNotifier {
     if (_wants(n)) onNotice?.call(n);
   }
 
-  /// Opens the officer app with a real account. Returns its first screen, or null when nobody applied with this number.
-  Future<String?> enterOfficer(String phone) async {
+  /// The soil officer account that is applying or waits for the approval.
+  Account? applicant;
+
+  /// After the application was sent. The phone remembers it, so O03 opens the next time.
+  Future<void> applied(OfficerAccount a) async {
+    update(() => me = a);
+    await store.write('officer', applicant?.id);
+  }
+
+  /// Opens the officer app with a real account. Returns its first screen, or null when this account never applied.
+  Future<String?> enterOfficer(Account who) async {
+    applicant = who;
     final a = await services.visits!.me();
     if (a == null) return null;
     if (!a.active) {
+      await store.write('officer', who.id);
       update(() => me = a);
       return 'O03';
     }
-    enter(Role.officer, phone);
+    enter(Role.officer, a.phone.replaceFirst(RegExp(r'^(0|\+94)'), ''), id: who.id);
     update(() => me = a);
     return 'O04';
   }
@@ -505,8 +552,8 @@ class AppState extends ChangeNotifier {
     await syncProfile();
     if (!signedIn) return;
     try {
-      final who = phone, p = await services.payments.plan(), h = await services.payments.history();
-      if (who != phone || !signedIn) return; // somebody else signed in meanwhile
+      final who = accountId, p = await services.payments.plan(), h = await services.payments.history();
+      if (who != accountId || !signedIn) return; // somebody else signed in meanwhile
       if (p != null || h != null) {
         update(() {
           if (p != null) _setPlan(p);
@@ -524,8 +571,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _news() async {
     try {
-      final who = phone, news = await services.notices.fetch();
-      if (who != phone || !signedIn) return;
+      final who = accountId, news = await services.notices.fetch();
+      if (who != accountId || !signedIn) return;
       if (news.any((n) => n.type == NoticeType.expert)) await refreshCases();
       for (final n in news.reversed) {
         // A read message from the server is only added, never shown again.
@@ -557,7 +604,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _sendProfile() => services.visits!.saveProfile(name: name.trim(), phone: '0${_digits(phone)}', district: district, acres: landAcres, lastCrop: lastCrop);
+  Future<void> _sendProfile() => services.visits!.saveProfile(name: name.trim(), phone: phone.isEmpty ? '' : '0${_digits(phone)}', district: district, acres: landAcres, lastCrop: lastCrop);
 
   /// Throws when the device belongs to another farmer.
   Future<void> linkDevice() async {
@@ -569,8 +616,8 @@ class AppState extends ChangeNotifier {
   Future<void> refreshVisits() async {
     if (!liveVisits) return;
     try {
-      final who = phone, v = await services.visits!.myVisits(), r = await services.visits!.myReports();
-      if (who != phone || !signedIn) return;
+      final who = accountId, v = await services.visits!.myVisits(), r = await services.visits!.myReports();
+      if (who != accountId || !signedIn) return;
       update(() {
         // A new report from an officer replaces the values of the last one.
         if (r.isNotEmpty && r.first.id != newReport?.id && !myReports.any((x) => x.id == r.first.id)) {
@@ -614,8 +661,8 @@ class AppState extends ChangeNotifier {
   Future<void> refreshOfficer() async {
     if (!liveVisits) return;
     try {
-      final who = phone, s = services.visits!, a = await s.me(), all = await s.requests(), sent = await s.sentReports();
-      if (who != phone || !signedIn) return;
+      final who = accountId, s = services.visits!, a = await s.me(), all = await s.requests(), sent = await s.sentReports();
+      if (who != accountId || !signedIn) return;
       update(() {
         me = a ?? me;
         List<FarmerRequest> only(VisitStatus x) => [for (final r in all) if (r.status == x) r];

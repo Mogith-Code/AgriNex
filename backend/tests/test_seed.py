@@ -37,9 +37,9 @@ def firebase():
 def test_seed_twice_and_remove(firebase):
     db, accounts = firebase
     for _ in range(2):
-        assert fp.seed(db, accounts) == 7
+        assert fp.seed(db, accounts, "green2026") == 7
     assert len(db.find("users")) == 3 and all(p["sample"] for p in db.find("users") + db.find("officers"))
-    assert accounts.find(phoneNumber=["+94712345678"])["localId"] == "officer-1"
+    assert accounts.find(email=["officer-1@agrinex.example"])["localId"] == "officer-1"
     assert db.find("admins") == []
     assert fp.remove(db, accounts) == 7
     assert db.find("users") == db.find("officers") == [] and accounts.find(localId=["officer-1"]) is None
@@ -49,17 +49,24 @@ def test_sample_people_do_not_go_into_a_real_project(firebase):
     db, accounts = firebase
     db.put("users", "real", {"uid": "real", "name": "R", "sample": False})
     with pytest.raises(SystemExit):
-        fp.seed(db, accounts)
+        fp.seed(db, accounts, "green2026")
     fp.remove(db, accounts)
     assert [u["uid"] for u in db.find("users")] == ["real"]
 
 
-def test_a_used_number_stops_everything(firebase):
+def test_a_used_email_stops_everything(firebase):
     db, accounts = firebase
-    accounts.call("", {"localId": "someone", "phoneNumber": "+94712345678"})
+    accounts.call("", {"localId": "someone", "email": "officer-1@agrinex.example"})
     with pytest.raises(SystemExit):
-        fp.seed(db, accounts)
+        fp.seed(db, accounts, "green2026")
     assert db.find("users") == [] and accounts.find(localId=["farmer-1"]) is None
+
+
+def test_a_short_password_is_refused(firebase):
+    db, accounts = firebase
+    with pytest.raises(SystemExit):
+        fp.seed(db, accounts, "short")
+    assert db.find("users") == []
 
 
 def test_make_an_admin(firebase):

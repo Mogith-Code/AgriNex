@@ -12,8 +12,12 @@ class AppConfig {
 
   static const bool useDummy = bool.fromEnvironment('USE_DUMMY', defaultValue: true);
 
-  /// Firebase phone OTP sign-in.
+  /// `false` = Firebase sign-in with Google or email (and email for the admin panel).
   static const bool dummyAuth = bool.fromEnvironment('DUMMY_AUTH', defaultValue: useDummy);
+
+  /// `true` = the phone app signs in with an SMS code (F06, F07) instead of Google and email.
+  /// Real SMS need a paid Firebase plan, so this is for later.
+  static const bool phoneSignIn = bool.fromEnvironment('PHONE_SIGN_IN');
 
   /// PayHere checkout through the backend at [apiBaseUrl].
   static const bool dummyPayments = bool.fromEnvironment('DUMMY_PAYMENTS', defaultValue: useDummy);

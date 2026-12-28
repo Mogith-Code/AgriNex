@@ -8,37 +8,68 @@ import 'models.dart';
 import 'services.dart';
 import 'watering_rules.dart';
 
-/// DUMMY sign-in. The code is always 123456. The officer's number opens the officer app.
+/// DUMMY sign-in. Nothing is checked: every password with 8 or more characters is right,
+/// and the SMS code is always 123456. The sample email addresses open the sample people.
 class DummyAuth extends AuthService {
   static const code = '123456';
   static const farmerPhone = '771234567', officerPhone = '712345678';
-  String _phone = farmerPhone;
-  @override
-  Future<void> sendCode(String phone) => Future.delayed(const Duration(milliseconds: 400));
-  @override
-  Future<Role?> verify(String phone, String code) async {
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (code != DummyAuth.code) return null;
-    return as(phone);
+  static const farmerEmail = 'mogith@agrinex.lk', officerEmail = 'renujaan@agrinex.lk';
+  static const _wait = Duration(milliseconds: 400);
+  static const _farmer = Account(farmerPhone, name: 'Mogith Chandrakumar', phone: '77 123 4567', email: farmerEmail);
+  static const _officer = Account(officerPhone, role: Role.officer, name: 'Renujaan Ravichandran', phone: '71 234 5678', email: officerEmail);
+  String _id = farmerPhone;
+
+  Account _open(Account a) {
+    as(a.id);
+    return a;
   }
 
-  /// Signs in without a code.
-  Role as(String phone) {
-    _phone = phone.replaceAll(RegExp(r'\D'), '');
-    return _phone.endsWith(officerPhone) ? Role.officer : Role.farmer;
+  Account _byEmail(String email) {
+    final e = email.trim().toLowerCase();
+    return _open(e == farmerEmail ? _farmer : e == officerEmail ? _officer : Account(e, email: e));
+  }
+
+  @override
+  Future<Account?> google({bool newAccount = false, bool officer = false}) => Future.delayed(_wait, () => _open(officer ? _officer : _farmer));
+
+  @override
+  Future<Account> signIn(String email, String password) async {
+    await Future<void>.delayed(_wait);
+    if (password.length < 8) throw const WrongPassword();
+    return _byEmail(email);
+  }
+
+  @override
+  Future<Account> create(String email, String password) => Future.delayed(_wait, () => _byEmail(email));
+  @override
+  Future<void> resetPassword(String email) => Future.delayed(_wait);
+  @override
+  Future<void> sendCode(String phone) => Future.delayed(_wait);
+  @override
+  Future<Account?> verify(String phone, String code) async {
+    await Future<void>.delayed(_wait);
+    if (code != DummyAuth.code) return null;
+    final id = phone.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp('^0'), '');
+    return Account(id, role: as(id), phone: phone);
+  }
+
+  /// Signs in without a password.
+  Role as(String id) {
+    _id = id.contains('@') ? id : id.replaceAll(RegExp(r'\D'), '');
+    return _id.endsWith(officerPhone) ? Role.officer : Role.farmer;
   }
 
   /// The app itself remembers the dummy session.
   @override
-  Future<(String, Role)?> restore() async => null;
+  Future<Account?> restore() async => null;
   @override
-  Future<void> signOut() async => _phone = farmerPhone;
+  Future<void> signOut() async => _id = farmerPhone;
   @override
   Future<String?> token() async => null;
 
-  /// A made-up name for the development backend, not the phone number.
+  /// A made-up name for the development backend, not the phone number or email.
   @override
-  Future<Map<String, String>> headers() async => {'X-Dev-User': _phone.endsWith(farmerPhone) ? 'farmer-1' : _phone.endsWith(officerPhone) ? 'officer-1' : 'farmer-${_phone.codeUnits.fold(7, (a, c) => (a * 31 + c) % 1000003)}'};
+  Future<Map<String, String>> headers() async => {'X-Dev-User': _id.endsWith(farmerPhone) ? 'farmer-1' : _id.endsWith(officerPhone) ? 'officer-1' : 'farmer-${_id.codeUnits.fold(7, (a, c) => (a * 31 + c) % 1000003)}'};
 }
 
 /// DUMMY checkout. Card is accepted; mobile wallet is declined, so both screens can be shown.

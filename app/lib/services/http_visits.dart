@@ -32,6 +32,20 @@ class HttpVisits implements VisitService {
   Future<void> saveProfile({required String name, required String phone, required String district, required double acres, required String lastCrop}) =>
       _api('/v1/profile', {'name': name, 'phone': phone, 'district': district, 'landAcres': acres, 'lastCrop': lastCrop});
   @override
+  Future<SavedProfile?> profile() async {
+    try {
+      final j = await _api('/v1/profile') as _Json;
+      return (
+        name: j['name'] as String, phone: j['phone'] as String, district: j['district'] as String, acres: (j['landAcres'] as num).toDouble(),
+        lastCrop: j['lastCrop'] as String, deviceId: j['deviceId'] as String?, fieldName: j['fieldName'] as String, //
+      );
+    } on ApiException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  @override
   Future<void> linkDevice(String deviceId, String field) => _api('/v1/device', {'deviceId': deviceId, 'fieldName': field});
 
   Officer _officer(_Json j) {

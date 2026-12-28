@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'screens/account_screens.dart';
 import 'screens/crop_screens.dart';
+import 'screens/entry_screens.dart';
 import 'screens/home_screens.dart';
 import 'screens/leaf_screens.dart';
 import 'screens/officer_screens.dart';
@@ -8,13 +9,13 @@ import 'screens/setup_screens.dart';
 import 'services/app_state.dart';
 import 'kit/kit.dart';
 
-/// All 85 phone screens by Figma frame ID.
+/// All 89 phone screens by Figma frame ID.
 /// The entries must not use `const`: Flutter skips an identical const widget,
 /// so the screen would not refresh when live readings change.
-final Map<String, WidgetBuilder> screens = {...setupScreens, ...homeScreens, ...cropScreens, ...leafScreens, ...accountScreens, ...officerScreens};
+final Map<String, WidgetBuilder> screens = {...entryScreens, ...setupScreens, ...homeScreens, ...cropScreens, ...leafScreens, ...accountScreens, ...officerScreens};
 
 /// Screens that can open before sign-in.
-const publicScreens = {'F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'O01', 'O02', 'O03', 'F67', 'F70'};
+const publicScreens = {'F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F08', 'F08A', 'F08B', 'F08C', 'O01', 'O01A', 'O02', 'O03', 'F67', 'F70'};
 
 /// With dummy sign-in every screen opens directly (useful for demos and checks).
 /// With real sign-in a private screen sends the person to sign in first.

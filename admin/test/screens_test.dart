@@ -1,3 +1,4 @@
+import 'package:admin/admin_auth.dart';
 import 'package:admin/kit.dart';
 import 'package:admin/main.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,13 @@ Future<void> tap(WidgetTester tester, Finder f) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+class _Auth extends DummyAdminAuth {
+  @override
+  Future<void> signIn(String email, String password) async {
+    if (password != 'right') throw wrongPassword;
+  }
+}
+
 void main() {
   test('all 13 admin screens exist', () => expect(screens.length, 13));
 
@@ -35,6 +43,38 @@ void main() {
       }
     });
   }
+
+  testWidgets('sign in: a wrong password, then the right one', (tester) async {
+    await show(tester, 'A01');
+    admin = AdminState(auth: _Auth());
+    final boxes = find.byType(EditableText);
+    await tester.enterText(boxes.first, 'admin@example.com');
+    await tester.enterText(boxes.last, 'wrong');
+    expect(tester.widget<EditableText>(boxes.last).obscureText, isTrue);
+    await tap(tester, find.text('Show'));
+    expect(tester.widget<EditableText>(boxes.last).obscureText, isFalse);
+    await tap(tester, find.text('Sign in'));
+    expect(find.text('Wrong email or password'), findsOneWidget);
+    expect(admin.signedIn, isFalse);
+    await tester.enterText(boxes.last, 'right');
+    await tap(tester, find.text('Sign in'));
+    expect(admin.signedIn, isTrue);
+    expect(find.text('Welcome back'), findsNothing);
+    await admin.signOut();
+    expect(admin.signedIn, isFalse);
+  });
+
+  testWidgets('a reset link', (tester) async {
+    await show(tester, 'A01');
+    await tap(tester, find.text('Forgot password?'));
+    await tap(tester, find.text('Send reset link'));
+    expect(find.text('Enter your admin email'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'admin@example.com');
+    await tap(tester, find.text('Send reset link'));
+    expect(find.text('If this email has an account, a reset link is on its way.'), findsOneWidget);
+    expect(find.text('Send again'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+  });
 
   testWidgets('approve an officer', (tester) async {
     await show(tester, 'A08');

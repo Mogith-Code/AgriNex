@@ -49,17 +49,20 @@ class AdminData {
   final Map<String, LiveReading>? readings;
 }
 
+typedef Headers = Future<Map<String, String>> Function();
+Future<Map<String, String>> noHeaders() async => const {};
+
 /// The admin part of the AgriNex backend.
 class AdminService {
-  AdminService({required this.url, this.devicesUrl = '', this.headers = const {}, http.Client? client}) : _http = client ?? http.Client();
+  AdminService({required this.url, this.devicesUrl = '', this.headers = noHeaders, http.Client? client}) : _http = client ?? http.Client();
   final String url, devicesUrl;
-  final Map<String, String> headers;
+  final Headers headers;
   final http.Client _http;
 
   Future<http.Response> _call(String path, [Object? body]) async {
     final http.Response r;
     try {
-      final at = Uri.parse('$url/v1/admin/$path');
+      final at = Uri.parse('$url/v1/admin/$path'), headers = await this.headers();
       r = await (body == null ? _http.get(at, headers: headers) : _http.post(at, headers: {...headers, 'Content-Type': 'application/json'}, body: jsonEncode(body))).timeout(const Duration(seconds: 20));
     } on Exception {
       throw const AdminException('Could not reach the AgriNex server.');

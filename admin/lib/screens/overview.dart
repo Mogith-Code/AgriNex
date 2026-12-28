@@ -1,72 +1,88 @@
 import 'package:flutter/material.dart';
+import '../admin_auth.dart' show SignInError;
 import '../kit.dart';
 import 'live.dart';
 
 /// A01–A03: sign in, password reset and dashboard.
 
-class _Split extends StatelessWidget {
-  const _Split({required this.title, required this.text, this.stats = false, required this.form});
+/// The hills of the design, in four pictures. They slide into place when the page opens.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop();
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        // The picture is 2000 × 1100. It keeps that size and grows only on very large screens.
+        final s = [1.0, box.maxWidth / 2000, box.maxHeight / 1100].reduce((a, b) => a > b ? a : b);
+        final left = (box.maxWidth - 2000 * s) / 2, top = (box.maxHeight - 1100 * s) / 2;
+        Widget at(double x, double y, double w, double h, Widget child) => Positioned(left: left + x * s, top: top + y * s, width: w * s, height: h * s, child: child);
+        Widget pic(String name) => Image.asset('assets/scenes/$name.webp', fit: BoxFit.fill, excludeFromSemantics: true, gaplessPlayback: true);
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0, end: 1),
+          duration: const Duration(milliseconds: 1500),
+          curve: Curves.easeOut,
+          builder: (_, t, _) {
+            final mist = Color.fromRGBO(255, 255, 255, .35 + .25 * t);
+            return Stack(children: [
+              at(0, 0, 2000, 1100, pic('sky')),
+              at(-3, 473 + 14 * (1 - t), 2006, 630, pic('hills_far')),
+              at(0, 552, 2000, 276, DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [const Color(0x00FFFFFF), mist, mist, const Color(0x00FFFFFF)], stops: const [0, .35, .65, 1])))),
+              at(0, 671 + 28 * (1 - t), 2000, 429, pic('hills_near')),
+              at(0, 347 + 46 * (1 - t), 2000, 753, pic('leaves')),
+            ]);
+          },
+        );
+      });
+}
+
+/// A01 and A02: one card in the middle of the picture.
+class _AuthPage extends StatelessWidget {
+  const _AuthPage(this.title, this.text, this.children);
   final String title, text;
-  final bool stats;
-  final Widget form;
+  final List<Widget> children;
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: C.white,
-        body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            flex: 105,
-            child: ClipRect(
-              child: ColoredBox(
-                color: C.forest,
-                child: Stack(children: [
-                  Positioned(left: -112, bottom: -144, child: Container(width: 650, height: 520, decoration: const BoxDecoration(color: Color(0x4D12808F), borderRadius: BorderRadius.all(Radius.elliptical(325, 260))))),
-                  const Positioned(right: -128, top: 80, child: AppIcon(Ic.leaf, size: 560, stroke: .5, color: Color(0x26B4F03C))),
-                  Padding(
-                    padding: const EdgeInsets.all(64),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [const LogoMark(size: 64), hgap(16), Text('AgriNex', style: T.large.semi.c(C.white))]),
-                      const Spacer(),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(title, style: T.display.c(C.white)),
-                          gap(20),
-                          Text(text, style: T.body.c(const Color(0xCCFFFFFF))),
-                          if (stats) ...[
-                            gap(40),
-                            Row(children: [
-                              for (final (v, l) in [('1,248', 'Farmers'), ('112', 'Devices'), ('18', 'Districts')])
-                                Padding(padding: const EdgeInsets.only(right: 28), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(v, style: T.h1.c(C.lime)), Text(l, style: T.small.c(const Color(0xB3FFFFFF)))])),
-                            ]),
-                          ],
-                        ]),
-                      ),
-                      const Spacer(flex: 2),
-                    ]),
+        backgroundColor: C.softTile,
+        body: Stack(children: [
+          const Positioned.fill(child: _Backdrop()),
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Container(
+                width: 440,
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.tint, C.white]),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: C.line),
+                  boxShadow: const [BoxShadow(color: Color(0x2E0F331F), blurRadius: 60, offset: Offset(0, 24)), BoxShadow(color: Color(0x140F331F), blurRadius: 6, offset: Offset(0, 2))],
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: C.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line), boxShadow: const [BoxShadow(color: Color(0x140F331F), blurRadius: 6, offset: Offset(0, 2))]),
+                      child: const LogoMark(size: 48),
+                    ),
                   ),
+                  gap(24),
+                  Text(title, style: T.title1),
+                  gap(8),
+                  Text(text, style: T.sub.ink2.copyWith(height: 22 / 15)),
+                  gap(20),
+                  ...children,
                 ]),
               ),
             ),
           ),
-          Expanded(flex: 95, child: Center(child: SingleChildScrollView(child: SizedBox(width: 440, child: form)))),
         ]),
       );
 }
 
-Widget _formHead(String title, String text) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Transform.translate(offset: const Offset(-8, 0), child: const FullLogo(size: 144)),
-      gap(24),
-      Text('ADMIN PORTAL', style: T.caption.c(C.infoFg).copyWith(letterSpacing: .6)),
-      gap(12),
-      Text(title, style: T.display),
-      gap(8),
-      Text(text, style: T.body.ink2),
-      gap(36),
-    ]);
-
-class _Box extends StatelessWidget {
-  const _Box(this.label, this.icon, this.controller, {this.obscure = false, this.trailing, this.onSubmit, this.error});
-  final String label;
+class _Box extends StatefulWidget {
+  const _Box(this.label, this.icon, this.controller, {required this.hint, this.obscure = false, this.trailing, this.onSubmit, this.error, required this.autofill});
+  final String label, hint, autofill;
   final Ic icon;
   final TextEditingController controller;
   final bool obscure;
@@ -74,23 +90,87 @@ class _Box extends StatelessWidget {
   final VoidCallback? onSubmit;
   final String? error;
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: T.small),
-        gap(8),
-        Container(
-          height: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: error == null ? C.fieldLine : C.danger, width: error == null ? 1 : 2)),
-          child: Row(children: [
-            AppIcon(icon, size: 20, color: C.ink2),
-            hgap(12),
-            Expanded(child: TextField(controller: controller, obscureText: obscure, onSubmitted: (_) => onSubmit?.call(), cursorColor: C.forest, style: T.body, decoration: InputDecoration.collapsed(hintText: label, hintStyle: T.body.ink2))),
-            ?trailing,
-          ]),
-        ),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(error!, style: T.caption.c(C.dangerFg))),
-      ]);
+  State<_Box> createState() => _BoxState();
 }
+
+class _BoxState extends State<_Box> {
+  final _focus = FocusNode();
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, bad = w.error != null, on = _focus.hasFocus;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(w.label, style: T.foot.semi),
+      gap(8),
+      Container(
+        height: 52,
+        padding: const EdgeInsets.only(left: 16, right: 12),
+        decoration: BoxDecoration(color: C.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: bad ? C.danger : on ? C.forest : C.fieldLine, width: bad || on ? 2 : 1)),
+        child: Row(children: [
+          AppIcon(w.icon, size: 20, color: C.ink2),
+          hgap(10),
+          Expanded(
+            child: TextField(
+              controller: w.controller,
+              focusNode: _focus,
+              obscureText: w.obscure,
+              autofillHints: [w.autofill],
+              onSubmitted: (_) => w.onSubmit?.call(),
+              cursorColor: C.forest,
+              style: T.body,
+              decoration: InputDecoration.collapsed(hintText: w.hint, hintStyle: T.body.c(const Color(0xFF6F7B73))),
+            ),
+          ),
+          ?w.trailing,
+        ]),
+      ),
+      if (bad)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Semantics(liveRegion: true, child: Row(children: [const AppIcon(Ic.alert, size: 16, color: C.dangerFg), hgap(6), Expanded(child: Text(w.error!, style: T.foot.c(C.dangerFg)))])),
+        ),
+    ]);
+  }
+}
+
+/// The dark button of the card. [busy] is its text while we wait.
+class _Main extends StatelessWidget {
+  const _Main(this.text, {this.busy, required this.onTap});
+  final String text;
+  final String? busy;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(color: busy == null ? C.forest : const Color(0xFF5B7868), borderRadius: BorderRadius.circular(14)),
+        child: Hit(
+          radius: 14,
+          onTap: busy == null ? onTap : () {},
+          hover: const Color(0x1AFFFFFF),
+          child: SizedBox(
+            height: 52,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (busy != null) ...[const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.lime)), hgap(8)],
+              Text(busy ?? text, style: T.headline.c(C.white)),
+            ]),
+          ),
+        ),
+      );
+}
+
+Widget _link(String text, VoidCallback onTap) => Hit(onTap: onTap, child: Container(height: 44, padding: const EdgeInsets.symmetric(horizontal: 8), alignment: Alignment.center, child: Text(text, style: T.sub.semi)));
+
+bool _validEmail(String e) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e.trim());
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -99,41 +179,80 @@ class Login extends StatefulWidget {
 }
 
 class _LoginState extends State<Login> {
-  final _email = TextEditingController(text: AppConfig.dummyAuth ? 'admin@agrinex.lk' : '');
-  final _password = TextEditingController();
-  bool _show = false;
-  String? _error;
+  final _email = TextEditingController(), _password = TextEditingController();
+  bool _show = false, _busy = false;
+  String? _emailError, _error;
 
-  Future<void> _signIn() async {
-    if (!_email.text.contains('@')) return setState(() => _error = 'Enter your admin email');
-    if (!AppConfig.dummyAuth) return toast(context, const NotConnectedException('Firebase sign-in').toString());
-    if (admin.live) {
-      await admin.refresh();
-      if (!mounted) return;
-      if (admin.failed) return toast(context, 'Could not reach the AgriNex server. Please try again.');
-    }
-    admin.signedIn = true;
-    go(context, 'A03');
+  @override
+  void initState() {
+    super.initState();
+    if (!AppConfig.dummyAuth) _restore();
+  }
+
+  /// Opens the dashboard when this browser is still signed in.
+  Future<void> _restore() async {
+    setState(() => _busy = true);
+    final ok = await admin.restore();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) go(context, 'A03');
   }
 
   @override
-  Widget build(BuildContext context) => _Split(
-        title: 'Manage smarter farms across Sri Lanka.',
-        text: 'Farmers, devices, soil officers and payments in one secure admin portal.',
-        stats: AppConfig.dummyData && !admin.live,
-        form: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _formHead('Welcome back', 'Sign in to manage AgriNex.'),
-          _Box('Email address', Ic.user, _email, error: _error, onSubmit: _signIn),
-          gap(20),
-          _Box('Password', Ic.settings, _password, obscure: !_show, onSubmit: _signIn, trailing: Hit(onTap: () => setState(() => _show = !_show), child: Padding(padding: const EdgeInsets.all(8), child: Text(_show ? 'Hide' : 'Show', style: T.caption.c(C.teal))))),
-          gap(8),
-          Align(alignment: Alignment.centerRight, child: Hit(onTap: () => go(context, 'A02'), child: Padding(padding: const EdgeInsets.all(12), child: Text('Forgot password?', style: T.small.c(C.infoFg))))),
-          gap(12),
-          AButton('Sign in', height: 54, onTap: _signIn),
-          gap(24),
-          Text('Protected AgriNex administration system${AppConfig.dummyAuth ? '\nDemo mode: no password needed' : ''}', style: T.caption.ink2, textAlign: TextAlign.center),
-        ]),
-      );
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (_busy) return;
+    if (!AppConfig.dummyAuth) {
+      setState(() {
+        _emailError = _validEmail(_email.text) ? null : 'Enter your admin email';
+        _error = _password.text.isEmpty ? 'Enter your password' : null;
+      });
+      if (_emailError != null || _error != null) return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await admin.signIn(_email.text, _password.text);
+      if (mounted) go(context, 'A03');
+    } on SignInError catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Sign-in did not work. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _AuthPage('Welcome back', 'Sign in to manage AgriNex.', [
+        AutofillGroup(
+          child: Column(children: [
+            _Box('Email address', Ic.mail, _email, hint: 'admin@agrinex.lk', autofill: AutofillHints.email, error: _emailError, onSubmit: _signIn),
+            gap(16),
+            _Box('Password', Ic.lock, _password,
+                hint: 'Enter your password',
+                autofill: AutofillHints.password,
+                obscure: !_show,
+                error: _error,
+                onSubmit: _signIn,
+                trailing: Hit(onTap: () => setState(() => _show = !_show), label: _show ? 'Hide password' : 'Show password', child: Container(height: 44, padding: const EdgeInsets.symmetric(horizontal: 8), alignment: Alignment.center, child: Text(_show ? 'Hide' : 'Show', style: T.sub.semi.c(C.teal))))),
+          ]),
+        ),
+        gap(16),
+        Align(alignment: Alignment.centerRight, child: Transform.translate(offset: const Offset(8, 0), child: IntrinsicWidth(child: _link('Forgot password?', () => go(context, 'A02'))))),
+        gap(20),
+        _Main('Sign in', busy: _busy ? 'Signing in…' : null, onTap: _signIn),
+        gap(20),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [const AppIcon(Ic.shield, size: 14, stroke: 2, color: C.ink2), hgap(6), Flexible(child: Text('Protected AgriNex administration system', style: T.foot.ink2))]),
+        if (AppConfig.dummyAuth) Text('Demo mode: no password needed', style: T.foot.ink2, textAlign: TextAlign.center),
+      ]);
 }
 
 class Forgot extends StatefulWidget {
@@ -143,23 +262,53 @@ class Forgot extends StatefulWidget {
 }
 
 class _ForgotState extends State<Forgot> {
-  final _email = TextEditingController(text: AppConfig.dummyAuth ? 'mathujan@agrinex.lk' : '');
+  final _email = TextEditingController();
+  bool _busy = false, _sent = false;
+  String? _error;
+
   @override
-  Widget build(BuildContext context) => _Split(
-        title: 'Reset your admin password.',
-        text: 'We will email you a secure link. It works for 30 minutes.',
-        form: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _formHead('Forgot password', 'Enter your admin email. We will send you a reset link.'),
-          _Box('Email address', Ic.message, _email),
-          gap(24),
-          AButton('Send reset link', height: 54, onTap: () {
-            toast(context, AppConfig.dummyAuth ? 'Demo mode: no email was sent' : const NotConnectedException('Firebase sign-in').toString());
-            go(context, 'A01');
-          }),
-          gap(12),
-          Hit(onTap: () => go(context, 'A01'), child: SizedBox(height: 48, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const AppIcon(Ic.chevronLeft, size: 18, stroke: 2.4), hgap(4), Text('Back to sign in', style: T.small)]))),
-        ]),
-      );
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_busy) return;
+    if (!_validEmail(_email.text)) return setState(() => _error = 'Enter your admin email');
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await admin.auth.resetPassword(_email.text);
+      if (!mounted) return;
+      setState(() => _sent = true);
+      if (AppConfig.dummyAuth) toast(context, 'Demo mode: no email was sent');
+    } on SignInError catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'The email could not be sent. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _AuthPage('Forgot password', 'Enter your admin email. We will email you a secure link.', [
+        _Box('Email address', Ic.mail, _email, hint: 'admin@agrinex.lk', autofill: AutofillHints.email, error: _error, onSubmit: _send),
+        if (_sent) ...[
+          gap(16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: C.infoBg, borderRadius: BorderRadius.circular(12)),
+            child: Semantics(liveRegion: true, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const AppIcon(Ic.mail, size: 20, stroke: 2, color: C.infoFg), hgap(10), Expanded(child: Text('If this email has an account, a reset link is on its way.', style: T.sub.c(C.infoFg).copyWith(fontWeight: FontWeight.w500)))])),
+          ),
+        ],
+        gap(20),
+        _Main(_sent ? 'Send again' : 'Send reset link', busy: _busy ? 'Sending…' : null, onTap: _send),
+        gap(20),
+        Center(child: IntrinsicWidth(child: _link('Back to sign in', () => go(context, 'A01')))),
+      ]);
 }
 
 class Dashboard extends StatefulWidget {

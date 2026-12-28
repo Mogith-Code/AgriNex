@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:app/main.dart';
 import 'package:app/services/account.dart';
 import 'package:app/services/app_state.dart';
@@ -17,6 +18,7 @@ class _Server {
   Map<String, dynamic>? officer;
   final bookings = <Map<String, dynamic>>[], reports = <Map<String, dynamic>>[], calls = <String>[];
   String? refuse;
+  Map<String, dynamic>? profile;
   int refuseStatus = 409;
   bool internet = true;
 
@@ -38,6 +40,7 @@ class _Server {
     final body = r.body.isEmpty ? const <String, dynamic>{} : jsonDecode(r.body) as Map<String, dynamic>;
     if (path == '/v1/officer/me') return officer == null ? json({'detail': 'none'}, 404) : json(officer);
     if (path == '/v1/officers') return json([person()]);
+    if (path == '/v1/profile' && r.method == 'GET') return profile == null ? http.Response('{"detail":"none"}', 404) : json(profile!);
     if (path == '/v1/profile' || path == '/v1/device') return http.Response('', 204);
     if (path == '/v1/bookings' && r.method == 'POST') {
       bookings.add({...visit(), 'day': body['day'], 'time': body['time'], 'notes': body['notes']});
@@ -180,17 +183,19 @@ void main() {
   testWidgets('sign-in follows the application', (tester) async {
     await open(tester, 'O02');
     Future<void> signIn() async {
-      await tester.enterText(find.byKey(const Key('otp')).hitTestable(), '123456');
+      await tester.enterText(find.byType(EditableText).first, 'officer@example.com');
+      await tester.enterText(find.byType(EditableText).last, 'green2026');
       await tap(tester, 'Sign in');
     }
 
     await signIn();
-    expect(find.text('This number is not an approved soil officer'), findsOneWidget);
+    expect(find.text('This account is not an approved soil officer'), findsOneWidget);
     server.officer = _Server.person(status: 'pending');
     await signIn();
     expect(current(tester), 'O03');
     expect(find.text('Test Officer · Kandy'), findsOneWidget);
     expect(app.signedIn, isFalse);
+    expect(app.homeScreen, 'O03', reason: 'the next start shows the application again');
     await tap(tester, 'Check again');
     expect(current(tester), 'O03');
     server.officer = _Server.person();
@@ -199,10 +204,45 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('a new soil officer makes an account first, then applies', (tester) async {
+    await open(tester, 'O02');
+    await tap(tester, 'New soil officer? Apply to join');
+    expect(current(tester), 'O01A');
+    await tester.enterText(find.byType(EditableText).hitTestable().first, 'officer@example.com');
+    await tester.enterText(find.byType(EditableText).hitTestable().last, 'green2026');
+    await tap(tester, 'Continue');
+    expect(current(tester), 'O01');
+    expect(app.applicant!.id, 'officer@example.com');
+    await app.applied((await app.services.visits!.apply(const OfficerAccount(name: 'Test Officer', phone: '0712345678', district: 'Kandy', areas: 'Kandy', qualification: 'Diploma', fee: 1700, status: 'pending'), Uint8List(1))));
+    expect((app.homeScreen, app.store.read('officer')), ('O03', 'officer@example.com'));
+    await finish(tester);
+  });
+
+  test('a farmer with a new phone gets the saved profile back', () async {
+    server.profile = {'name': 'Old Farmer', 'phone': '0779990000', 'district': 'Kandy', 'landAcres': 2.5, 'lastCrop': 'Carrot', 'deviceId': 'AGX-3000', 'fieldName': 'Hill field'};
+    app = AppState(services: services(), store: MemoryStore(), clock: () => today)..enter(Role.farmer, '', id: 'x');
+    expect(await app.loadProfile(), isTrue);
+    expect([app.name, app.phone, app.district, app.landAcres, app.lastCrop, app.deviceId, app.fieldName, app.homeScreen], ['Old Farmer', '779990000', 'Kandy', 2.5, 'Carrot', 'AGX-3000', 'Hill field', 'F19']);
+    server.profile = null;
+    app.enter(Role.farmer, '', id: 'y');
+    expect(await app.loadProfile(), isFalse);
+    app.device.stop();
+  });
+
+  testWidgets('without internet a sign-in does not start an empty profile', (tester) async {
+    await open(tester, 'F08');
+    server.internet = false;
+    await tester.enterText(find.byType(EditableText).first, 'old@example.com');
+    await tester.enterText(find.byType(EditableText).last, 'green2026');
+    await tap(tester, 'Sign in');
+    expect((current(tester), app.signedIn), ('F08', false));
+    await finish(tester);
+  });
+
   testWidgets('a rejected application shows the reason', (tester) async {
     server.officer = _Server.person(status: 'rejected');
     await open(tester, 'O02');
-    await app.enterOfficer('71 234 5678');
+    await app.enterOfficer(const Account('712345678', role: Role.officer));
     await open(tester, 'O02');
     app.me = await app.services.visits!.me();
     app.update(() {});

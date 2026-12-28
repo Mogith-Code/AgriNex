@@ -4,9 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'account.dart';
 import 'http_crops.dart' show ApiException;
-import 'models.dart';
 import 'services.dart';
 
 Future<void>? _ready;
@@ -27,7 +27,7 @@ Future<void> startFirebase() => _ready ??= () async {
       }
     }();
 
-/// Phone sign-in with an SMS code.
+/// Google and email sign-in, and the SMS code for later.
 class FirebaseSignIn implements AuthService {
   String? _id;
   int? _resend;
@@ -39,13 +39,86 @@ class FirebaseSignIn implements AuthService {
     return '+94${d.startsWith('0') ? d.substring(1) : d}';
   }
 
-  static Exception _message(FirebaseAuthException e) => ApiException(switch (e.code) {
+  static Exception _message(FirebaseAuthException e) => switch (e.code) {
+        'invalid-credential' || 'wrong-password' || 'user-not-found' || 'invalid-email' => const WrongPassword(),
+        _ => ApiException(_words(e.code)),
+      };
+
+  static String _words(String code) => switch (code) {
+        'email-already-in-use' => 'This email already has an account. Please sign in.',
+        'account-exists-with-different-credential' => 'This email already has an account. Please sign in with your password.',
+        'weak-password' => 'Please choose a longer password.',
+        'user-disabled' => 'This account is closed. Please contact AgriNex.',
+        'operation-not-allowed' => 'This way to sign in is not switched on yet.',
         'invalid-phone-number' => 'This mobile number is not correct.',
         'too-many-requests' => 'Too many tries. Please wait a while and try again.',
         'network-request-failed' => 'Could not reach AgriNex. Check your internet and try again.',
         'session-expired' || 'code-expired' => 'This code is too old. Please ask for a new one.',
         _ => 'Sign-in did not work. Please try again.',
+      };
+
+  /// Runs one Firebase call and turns its error into words for the farmer.
+  Future<X> _run<X>(Future<X> Function(FirebaseAuth auth) work) async {
+    await startFirebase();
+    try {
+      return await work(FirebaseAuth.instance);
+    } on FirebaseAuthException catch (e) {
+      throw _message(e);
+    }
+  }
+
+  static bool _googleReady = false;
+
+  @override
+  Future<Account?> google({bool newAccount = false, bool officer = false}) => _run((auth) async {
+        if (kIsWeb) {
+          try {
+            await auth.signInWithPopup(GoogleAuthProvider());
+          } on FirebaseAuthException catch (e) {
+            if (e.code == 'popup-closed-by-user' || e.code == 'cancelled-popup-request') return null;
+            rethrow;
+          }
+          return _account();
+        }
+        final google = GoogleSignIn.instance;
+        try {
+          if (!_googleReady) {
+            // The ID of the *web* client. Android needs it to give us a token for Firebase.
+            const server = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+            await google.initialize(serverClientId: server.isEmpty ? null : server);
+            _googleReady = true;
+          }
+          final who = await google.authenticate();
+          await auth.signInWithCredential(GoogleAuthProvider.credential(idToken: who.authentication.idToken));
+        } on GoogleSignInException catch (e) {
+          if (e.code == GoogleSignInExceptionCode.canceled) return null;
+          throw const ApiException('Google sign-in did not work. Please try again or use your email.');
+        }
+        return _account();
       });
+
+  @override
+  Future<Account> signIn(String email, String password) => _run((auth) async {
+        await auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+        return (await _account())!;
+      });
+
+  @override
+  Future<Account> create(String email, String password) => _run((auth) async {
+        final c = await auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
+        // The farmer can use the app at once. The link only proves the email.
+        unawaited(c.user?.sendEmailVerification().catchError((_) {}));
+        return (await _account())!;
+      });
+
+  @override
+  Future<void> resetPassword(String email) async {
+    try {
+      await _run((auth) => auth.sendPasswordResetEmail(email: email.trim()));
+    } on WrongPassword {
+      // Nobody has this email. The screen says the same words, so it tells strangers nothing.
+    }
+  }
 
   @override
   bool get verifiedByPhone => _auto != null;
@@ -85,7 +158,7 @@ class FirebaseSignIn implements AuthService {
   }
 
   @override
-  Future<Role?> verify(String phone, String code) async {
+  Future<Account?> verify(String phone, String code) async {
     await startFirebase();
     try {
       if (_web case final w?) {
@@ -96,7 +169,7 @@ class FirebaseSignIn implements AuthService {
         throw const ApiException('Please ask for a code first.');
       }
       _auto = null;
-      return _role();
+      return await _account();
     } on FirebaseAuthException catch (e) {
       if (e.code == 'invalid-verification-code') return null;
       throw _message(e);
@@ -104,18 +177,18 @@ class FirebaseSignIn implements AuthService {
   }
 
   /// The role is set by the backend. The app cannot choose it.
-  Future<Role?> _role() async {
-    final t = await FirebaseAuth.instance.currentUser?.getIdTokenResult();
-    return t == null ? null : roleNamed(t.claims?['role'] as String?);
+  Future<Account?> _account() async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return null;
+    final t = await u.getIdTokenResult();
+    return Account(u.uid, role: roleNamed(t.claims?['role'] as String?), name: u.displayName ?? '', phone: (u.phoneNumber ?? '').replaceFirst('+94', ''), email: u.email ?? '');
   }
 
   @override
-  Future<(String, Role)?> restore() async {
+  Future<Account?> restore() async {
     await startFirebase();
     // The first event says who is signed in on this phone.
-    final user = await FirebaseAuth.instance.authStateChanges().first;
-    final phone = user?.phoneNumber, role = user == null ? null : await _role();
-    return phone == null || role == null ? null : (phone.replaceFirst('+94', ''), role);
+    return await FirebaseAuth.instance.authStateChanges().first == null ? null : _account();
   }
 
   @override
@@ -134,6 +207,8 @@ class FirebaseSignIn implements AuthService {
   Future<void> signOut() async {
     _id = _web = _auto = null;
     await FirebaseAuth.instance.signOut();
+    // So the next person can choose another Google account.
+    if (_googleReady) await GoogleSignIn.instance.signOut();
   }
 }
 

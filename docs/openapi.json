@@ -740,6 +740,26 @@
       }
     },
     "/v1/profile": {
+      "get": {
+        "tags": [
+          "Farmers and officers"
+        ],
+        "summary": "My Profile",
+        "description": "For a farmer who signs in on a new phone.",
+        "operationId": "my_profile_v1_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProfile"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "Farmers and officers"
@@ -3576,7 +3596,7 @@
             "type": "string",
             "maxLength": 20,
             "title": "Phone",
-            "description": "Ignored with real sign-in. The number then comes from the token.",
+            "description": "Sri Lankan mobile number. An SMS sign-in has its own, proven number, so this one is then ignored.",
             "default": ""
           },
           "district": {
@@ -3964,6 +3984,55 @@
           "avoidAfter"
         ],
         "title": "RuleEdit"
+      },
+      "SavedProfile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "district": {
+            "type": "string",
+            "title": "District"
+          },
+          "landAcres": {
+            "type": "number",
+            "title": "Landacres"
+          },
+          "lastCrop": {
+            "type": "string",
+            "title": "Lastcrop",
+            "default": ""
+          },
+          "deviceId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deviceid"
+          },
+          "fieldName": {
+            "type": "string",
+            "title": "Fieldname",
+            "default": "Field 1"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "phone",
+          "district",
+          "landAcres"
+        ],
+        "title": "SavedProfile"
       },
       "Scan": {
         "properties": {

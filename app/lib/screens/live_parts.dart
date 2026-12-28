@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../kit/kit.dart';
 import '../services/app_state.dart';
+import '../services/services.dart' show Account;
 import 'setup_screens.dart' show codeSentToast, errorText;
 
 /// A button that waits for the server. It shows the reason when the server says no.
@@ -60,14 +61,14 @@ class _LiveRefreshState extends State<LiveRefresh> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Sends a code to [phone] and asks for it. True when the number is proven.
-Future<bool> provePhone(BuildContext context, String phone) async {
+/// Sends a code to [phone] and asks for it. Null when the number is not proven.
+Future<Account?> provePhone(BuildContext context, String phone) async {
   final auth = app.services.auth;
   await auth.sendCode(phone);
-  if (auth.verifiedByPhone) return await auth.verify(phone, '') != null;
-  if (!context.mounted) return false;
+  if (auth.verifiedByPhone) return auth.verify(phone, '');
+  if (!context.mounted) return null;
   codeSentToast(context);
-  return await showDialog<bool>(context: context, useRootNavigator: false, builder: (_) => _CodeDialog(phone)) ?? false;
+  return await showDialog<Account>(context: context, useRootNavigator: false, builder: (_) => _CodeDialog(phone));
 }
 
 class _CodeDialog extends StatefulWidget {
@@ -82,9 +83,9 @@ class _CodeDialogState extends State<_CodeDialog> {
   Future<void> _check() async {
     if (_code.length < 6) return setState(() => _error = 'Enter the 6-digit code we sent you');
     try {
-      final ok = await app.services.auth.verify(widget.phone, _code) != null;
+      final a = await app.services.auth.verify(widget.phone, _code);
       if (!mounted) return;
-      ok ? Navigator.pop(context, true) : setState(() => _error = 'Wrong code, try again');
+      a != null ? Navigator.pop(context, a) : setState(() => _error = 'Wrong code, try again');
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     }
@@ -107,6 +108,6 @@ class _CodeDialogState extends State<_CodeDialog> {
             if (_error.isNotEmpty) ...[gap(8), ErrorLine(_error)],
           ]),
         ),
-        actions: [TextAction('Cancel', onTap: () => Navigator.pop(context, false)), TextAction('Verify', style: T.headline, onTap: _check)],
+        actions: [TextAction('Cancel', onTap: () => Navigator.pop(context)), TextAction('Verify', style: T.headline, onTap: _check)],
       );
 }

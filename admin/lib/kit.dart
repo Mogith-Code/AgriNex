@@ -208,7 +208,7 @@ class Shell extends StatelessWidget {
             color: C.white,
             position: PopupMenuPosition.under,
             onSelected: (_) {
-              admin.signedIn = false;
+              admin.signOut();
               go(context, 'A01');
             },
             itemBuilder: (_) => [PopupMenuItem(value: 'out', child: Text('Sign out', style: T.small))],

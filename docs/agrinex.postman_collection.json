@@ -528,6 +528,24 @@
       }
     },
     {
+      "name": "My Profile",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "profile"
+          ],
+          "query": []
+        },
+        "description": "For a farmer who signs in on a new phone."
+      }
+    },
+    {
       "name": "Save Profile",
       "request": {
         "method": "POST",

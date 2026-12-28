@@ -3,6 +3,7 @@
 Kept in `users/{uid}` and `officers/{uid}`. A farmer has one field for now, so it is part of `users`.
 """
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -24,10 +25,20 @@ def now() -> datetime:
 
 class Profile(In):
     name: str = Field(min_length=1, max_length=60)
-    phone: str = Field("", max_length=20, description="Ignored with real sign-in. The number then comes from the token.")
+    phone: str = Field("", max_length=20, description="Sri Lankan mobile number. An SMS sign-in has its own, proven number, so this one is then ignored.")
     district: str = Field(min_length=1, max_length=40)
     landAcres: float = Field(gt=0, le=1000)
     lastCrop: str = Field("", max_length=40)
+
+
+class SavedProfile(BaseModel):
+    name: str
+    phone: str
+    district: str
+    landAcres: float
+    lastCrop: str = ""
+    deviceId: str | None = None
+    fieldName: str = "Field 1"
 
 
 class Device(In):
@@ -130,11 +141,26 @@ def certificate_path(uid: str) -> str:
 
 
 def phone_of(user: dict, typed: str) -> str:
-    return user.get("phone") or typed
+    """Google and email accounts have no number, so the person types it. Nobody proved it: show it, never trust it as identity."""
+    if user.get("phone"):
+        return user["phone"]
+    digits = re.sub(r"\D", "", typed)
+    digits = re.sub(r"^(94|0)", "", digits)
+    if not re.fullmatch(r"7\d{8}", digits):
+        raise HTTPException(422, "Please enter a mobile number like 77 123 4567.")
+    return "0" + digits
 
 
 def routes(store: People, taken) -> APIRouter:
     api = APIRouter(tags=["Farmers and officers"])
+
+    @api.get("/v1/profile", response_model=SavedProfile)
+    def my_profile(user: dict = Depends(signed_in)):
+        """For a farmer who signs in on a new phone."""
+        f = store.farmer(user["uid"])
+        if f is None:
+            raise HTTPException(404, "There is no profile yet.")
+        return f
 
     @api.post("/v1/profile", status_code=204)
     def save_profile(body: Profile, user: dict = Depends(signed_in)):
@@ -154,7 +180,7 @@ def routes(store: People, taken) -> APIRouter:
     def my_officer(user: dict = Depends(signed_in)):
         o = store.officer(user["uid"])
         if o is None:
-            raise HTTPException(404, "There is no soil officer with this number. Please apply first.")
+            raise HTTPException(404, "There is no soil officer with this account. Please apply first.")
         return o
 
     @api.post("/v1/officer/apply", response_model=OwnOfficer, status_code=201)
@@ -163,7 +189,7 @@ def routes(store: People, taken) -> APIRouter:
 
         def free(old):
             if old and old["status"] != "rejected":
-                raise HTTPException(409, "You already applied with this number.")
+                raise HTTPException(409, "You already applied with this account.")
 
         def work(tx):
             free(tx.get("officers", uid))

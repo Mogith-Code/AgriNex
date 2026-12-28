@@ -16,17 +16,42 @@ import 'realtime_device.dart';
    a dummy one (works now) and a real one (added when the keys arrive).
    `AppConfig` picks which one is used. Screens never know the difference. */
 
+/// The person who signed in. [id] never changes; the phone number and email can.
+class Account {
+  const Account(this.id, {this.role = Role.farmer, this.name = '', this.phone = '', this.email = ''});
+  final String id, name, phone, email;
+  final Role role;
+}
+
+/// The email or the password is wrong. The screen never says which one.
+class WrongPassword implements Exception {
+  const WrongPassword();
+  @override
+  String toString() => 'Wrong email or password';
+}
+
 abstract class AuthService {
+  /// Null when the person closed the Google window. [newAccount] is true on the "create account" screens.
+  Future<Account?> google({bool newAccount = false, bool officer = false});
+
+  /// Throws [WrongPassword].
+  Future<Account> signIn(String email, String password);
+  Future<Account> create(String email, String password);
+
+  /// Sends a link to set a new password. Quiet when nobody has this email.
+  Future<void> resetPassword(String email);
+
+  // SMS code, only with PHONE_SIGN_IN=true.
   Future<void> sendCode(String phone);
 
   /// True when the phone network proved the number, so no code is needed.
   bool get verifiedByPhone => false;
 
-  /// Returns the account role, or null when the code is wrong.
-  Future<Role?> verify(String phone, String code);
+  /// Returns the account, or null when the code is wrong.
+  Future<Account?> verify(String phone, String code);
 
   /// The person who is still signed in on this phone. Null = ask to sign in.
-  Future<(String phone, Role role)?> restore();
+  Future<Account?> restore();
   Future<void> signOut();
 
   /// The Firebase sign-in token. Null with the dummy sign-in.
@@ -141,17 +166,22 @@ abstract class ExpertService {
 typedef Booking = ({Officer officer, DateTime day, String time, String field, double acres, String notes});
 
 /// Soil officers, visits and soil reports. The farmer and the officer use the same service.
+typedef SavedProfile = ({String name, String phone, String district, double acres, String lastCrop, String? deviceId, String fieldName});
+
 abstract class VisitService {
   // Farmer
   Future<void> saveProfile({required String name, required String phone, required String district, required double acres, required String lastCrop});
   Future<void> linkDevice(String deviceId, String field);
+
+  /// The saved profile, for a farmer with a new phone. Null when there is none yet.
+  Future<SavedProfile?> profile();
   Future<List<Officer>> officers();
   Future<FarmerRequest> book(Booking b);
   Future<List<FarmerRequest>> myVisits();
   Future<FarmerRequest> cancel(String id);
   Future<List<SentReport>> myReports();
 
-  // Soil officer. [me] is null when nobody applied with this number.
+  // Soil officer. [me] is null when nobody applied with this account.
   Future<OfficerAccount?> me();
   Future<OfficerAccount> apply(OfficerAccount a, Uint8List certificate);
   Future<OfficerAccount> edit(String areas, int fee);
