@@ -308,3 +308,12 @@ The tests ran in Chrome, because Windows security on the build PC blocks `flutte
 
 - Free plan: 1 crop advice per season is not limited yet (Phase 5).
 - One officer can have one booking per field in the current rules. Repeat bookings need a new ID format (Phase 6).
+
+## Phase 8: Leaf Doctor training code (29 December 2026)
+
+| Check | Result |
+|---|---|
+| Tests of the photo step, split, measuring, saved progress and notebook | 7 passed, 1 skipped here (no Pillow in the backend) and run by hand |
+| Photo step on the real zips, 4 photos for each class | 86 of 86 classes found, no broken files |
+
+Not tested: the training itself. TensorFlow is not installed on this PC. The notebook has a quick test (step 3) for it. No model is trained yet.

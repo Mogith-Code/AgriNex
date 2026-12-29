@@ -1,6 +1,6 @@
 # Training
 
-The datasets are not here yet, so nothing is trained. The app uses the rule-based version until then.
+Nothing is trained yet. The app uses the rule-based version until then.
 
 ## When the datasets arrive
 
@@ -20,13 +20,14 @@ python ml/watering/train_watering.py
 
 Each script checks the column names, compares the models, saves to `ml/models/` and writes a report with the measured numbers. Then start the backend with `MODEL_SOURCE=trained`.
 
-For Leaf Doctor use Colab with a GPU, and install `tensorflow`:
+## Leaf Doctor
 
-```powershell
-python ml/leaf/train_leaf.py
-```
+1. Put `leafnet.zip` and `potato-disease.zip` in Google Drive under `AgriNex/datasets/` (keep them zipped).
+2. Open `ml/leaf/AgriNex_Leaf_Doctor.ipynb` in Colab and run the cells from top to bottom.
+3. The result is in Drive under `AgriNex/leaf-doctor/result/`. Copy `leaf_doctor.tflite` and `labels.txt` to `app/assets/models/` and `REPORT.md` to `ml/leaf/`.
 
-Copy `leaf_doctor.tflite` and `labels.txt` from `ml/models/` to `app/assets/models/` and start the app with `--dart-define=DUMMY_LEAF=false`.
+It learns 86 classes of 15 plants (`ml/leaf/classes.py`). After a change in the scripts run `python ml/leaf/make_notebook.py`.
+Labels look like `tomato__late_blight`. The app does not know this format yet: it needs the plant choice first.
 
 ## Test the code without data
 
@@ -40,6 +41,5 @@ $env:AGRINEX_OUT = "$env:TEMP\agrinex-sample"; python ml/crop/train_crop.py --sa
 
 - The column names of the AquaIntel files (top of `train_watering.py`).
 - The crop dataset has no soil moisture column. The brief asks for moisture in the sensors-only model, so that model works without it.
-- The class folder names of the leaf datasets (`ALIASES` in `train_leaf.py`).
 - Units of N, P, K and rainfall.
 - How model scores and rule scores are joined in one list (`TrainedCrops` in `backend/app/models.py`).
