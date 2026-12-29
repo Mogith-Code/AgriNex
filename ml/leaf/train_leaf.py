@@ -138,16 +138,11 @@ def train(tf, parts, names, folder):
     return keras.models.load_model(folder / "best.keras")
 
 
-def export(tf, model, parts):
-    """Whole numbers only (int8 inside). Bytes in, bytes out: that is what the app expects."""
-    def some():
-        for p, _ in dataset(tf, random.Random(SEED).sample(parts[0], min(300, len(parts[0])))).unbatch().batch(1):
-            yield [tf.cast(p, tf.float32)]
+def export(tf, model):
+    """Half-size numbers (float16). int8 is smaller, but on 29 December 2026 it took the accuracy from 93% to 64%."""
     c = tf.lite.TFLiteConverter.from_keras_model(model)
     c.optimizations = [tf.lite.Optimize.DEFAULT]
-    c.representative_dataset = some
-    c.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
-    c.inference_input_type = c.inference_output_type = tf.uint8
+    c.target_spec.supported_types = [tf.float16]
     return c.convert()
 
 
@@ -161,20 +156,22 @@ def run_file(tf, file, items):
     net = Interpreter(model_content=file)
     net.allocate_tensors()
     into, out = net.get_input_details()[0], net.get_output_details()[0]
-    scale, zero = out["quantization"]
     scores = []
     for p, _ in dataset(tf, items).unbatch().batch(1):
-        net.set_tensor(into["index"], np.clip(np.round(p.numpy()), 0, 255).astype(np.uint8))
+        net.set_tensor(into["index"], np.round(p.numpy()).astype(np.float32))  # whole numbers, as in the app
         net.invoke()
-        scores.append((net.get_tensor(out["index"])[0].astype(float) - zero) * scale)
+        scores.append(net.get_tensor(out["index"])[0].astype(float))
     return np.array(scores)
 
 
 def measure(scores, real, names):
-    """The farmer says which plant it is, so only that plant's classes are compared."""
+    """The farmer says which plant it is, so only that plant's classes are compared.
+    A plant with one class is always "right", so it does not count."""
     import numpy as np
-    real = np.asarray(real)
+    real, scores = np.asarray(real), np.asarray(scores)
     plants = np.array([plant_of(n) for n in names])
+    useful = np.array([(plants == p).sum() > 1 for p in plants])
+    scores, real = scores[useful[real]], real[useful[real]]
     same = plants[real][:, None] == plants[None, :]
     chosen = np.where(same, scores, -1)
     guess, share = chosen.argmax(1), np.where(same, scores, 0).sum(1)
@@ -188,17 +185,18 @@ def measure(scores, real, names):
     def numbers(rows):
         shown = rows & sure
         return {"photos": int(rows.sum()), "accuracy": float(ok[rows].mean()), "shown": float(sure[rows].mean()), "shown_right": float(ok[shown].mean()) if shown.any() else 0.0}
-    return {"all": numbers(np.ones(len(real), bool)), "without_plant": float((scores.argmax(1) == real).mean()), "f1": float(np.mean(f1)),
-            "plants": {str(p): {**numbers(plants[real] == p), "f1": float(np.mean([f1[i] for i in range(n) if plants[i] == p]))} for p in sorted(set(plants))},
+    return {"all": numbers(np.ones(len(real), bool)), "without_plant": float((scores.argmax(1) == real).mean()), "f1": float(np.mean([f1[i] for i in range(n) if useful[i]])),
+            "plants": {str(p): {**numbers(plants[real] == p), "f1": float(np.mean([f1[i] for i in range(n) if plants[i] == p]))} for p in sorted(set(plants[useful]))},
             "classes": {names[i]: {"photos": int(matrix[i].sum()), "f1": f1[i],
-                                   "mixed_with": names[int(np.argmax(np.where(np.arange(n) == i, -1, matrix[i])))] if matrix[i].sum() > matrix[i, i] else ""} for i in range(n)}}
+                                   "mixed_with": names[int(np.argmax(np.where(np.arange(n) == i, -1, matrix[i])))] if matrix[i].sum() > matrix[i, i] else ""} for i in range(n) if useful[i]},
+            "alone": sorted(set(plants[~useful])), "no_healthy": sorted(p for p in set(plants) if f"{p}__healthy" not in names)}
 
 
 def write_report(path, r, big, sizes):
     """Only measured numbers go in here."""
     a = r["all"]
     text = ["# Leaf Doctor", "", f"Trained on {date.today():%d %B %Y}. Datasets: LeafNet, DOI 10.21227/epxf-hr31, and Potato Disease Classification, DOI 10.21227/n3ce-a694.", "",
-            f"Model: MobileNetV3 Large, int8. Photos: {sizes[0]} for training, {sizes[1]} for checking, {sizes[2]} for the test.", "",
+            f"Model: MobileNetV3 Large, float16. Photos: {sizes[0]} for training, {sizes[1]} for checking, {sizes[2]} for the test.", "",
             "| Exported phone model, unseen photos | |", "|---|---|", f"| Accuracy, plant chosen first | {a['accuracy']:.3f} |", f"| F1 (macro) | {r['f1']:.3f} |",
             f"| Accuracy without choosing the plant | {r['without_plant']:.3f} |", f"| Accuracy before export | {big['all']['accuracy']:.3f} |",
             f"| Photos with a sure answer (60% or more) | {a['shown']:.3f} |", f"| Right, when sure | {a['shown_right']:.3f} |", "",
@@ -206,7 +204,9 @@ def write_report(path, r, big, sizes):
             *[f"| {p} | {v['photos']} | {v['accuracy']:.3f} | {v['f1']:.3f} | {v['shown']:.3f} | {v['shown_right']:.3f} |" for p, v in r["plants"].items()], "",
             "## Each class", "", "| Class | Test photos | F1 | Most often mixed with |", "|---|---|---|---|",
             *[f"| {c} | {v['photos']} | {v['f1']:.3f} | {v['mixed_with']} |" for c, v in r["classes"].items()], "",
-            "## Limits", "", "- Exact copies were removed, but photos of the same leaf can still be in training and in the test. Real field photos can give lower numbers.",
+            "## Limits", "", *[f"- {p} has only one class with enough photos. The app must not offer it." for p in r["alone"]],
+            *[f"- {p} has no healthy class, so every leaf would be called ill. The app must not offer it." for p in r["no_healthy"]],
+            "- Exact copies were removed, but photos of the same leaf can still be in training and in the test. Real field photos can give lower numbers.",
             "- Many photos have a plain background. Test with real photos from Sri Lankan fields.",
             "- The model always chooses one of its classes, also for a photo that is not a leaf.", ""]
     path.write_text("\n".join(text), encoding="utf8")
@@ -227,9 +227,13 @@ def make_sample(folder):
 def main():
     import tensorflow as tf
     tf.keras.utils.set_random_seed(SEED)
-    if not SAMPLE and not tf.config.list_physical_devices("GPU"):
-        sys.exit("No GPU. In Colab: Runtime > Change runtime type > GPU, then run the cells again from the top.")
     work = Path(tempfile.mkdtemp()) if SAMPLE else Path(os.environ.get("AGRINEX_WORK", "."))
+    saved = work / "progress/progress.json"
+    trained = saved.exists() and json.loads(saved.read_text())["stage"] == len(STAGES)
+    if trained:
+        print("The training is already finished. Only the phone file is made again.", flush=True)
+    if not SAMPLE and not trained and not tf.config.list_physical_devices("GPU"):
+        sys.exit("No GPU. In Colab: Runtime > Change runtime type > GPU, then run the cells again from the top.")
     photos = Path(tempfile.mkdtemp())
     if SAMPLE:
         make_sample(photos)
@@ -246,8 +250,11 @@ def main():
     real = [i for _, i in parts[2]]
     big = measure(model.predict(dataset(tf, parts[2]), verbose=0), real, names)
     print("Making the phone file and testing it", flush=True)
-    file = export(tf, model, parts)
+    file = export(tf, model)
     result = measure(run_file(tf, file, parts[2]), real, names)
+    lost = big["all"]["accuracy"] - result["all"]["accuracy"]
+    if not SAMPLE and lost > .02:
+        sys.exit(f"The phone file is {lost:.0%} worse than the trained model. Nothing was saved.")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "leaf_doctor.tflite").write_bytes(file)
     (OUT_DIR / "labels.txt").write_text("\n".join(names) + "\n", encoding="utf8")

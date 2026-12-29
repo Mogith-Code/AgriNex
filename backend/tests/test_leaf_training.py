@@ -69,12 +69,21 @@ def test_split_has_every_photo_once():
 
 def test_measure_compares_only_the_chosen_plant():
     import numpy as np
-    names = ["potato__healthy", "potato__late_blight", "tomato__late_blight"]
-    scores = np.array([[.1, .4, .5], [.7, .2, .1], [.0, .1, .9], [.1, .1, .8]])
-    r = t.measure(scores, [1, 0, 2, 0], names)
+    names = ["potato__healthy", "potato__late_blight", "tea__healthy", "tomato__healthy", "tomato__late_blight"]
+    scores = np.array([[.1, .4, 0, 0, .5], [.7, .2, 0, 0, .1], [0, .1, 0, 0, .9], [.1, .1, 0, 0, .8], [0, 0, 1, 0, 0]])
+    r = t.measure(scores, [1, 0, 4, 0, 2], names)
     assert r["without_plant"] == .5 and r["all"]["accuracy"] == 1.0  # the first is right once the plant is known
-    assert r["all"]["shown"] == .75  # the last looks like another plant: not sure
+    assert r["all"]["shown"] == .75  # the last potato looks like another plant: not sure
     assert r["plants"]["tomato"]["photos"] == 1
+    assert r["alone"] == ["tea"] and "tea" not in r["plants"] and r["all"]["photos"] == 4  # one class proves nothing
+
+
+def test_the_report_can_be_written(tmp_path):
+    names = ["coffee__phoma", "potato__healthy", "potato__late_blight", "tea__healthy"]
+    r = t.measure([[0, .9, .1, 0], [0, .8, .2, 0], [0, 0, 0, 1]], [1, 2, 3], names)
+    t.write_report(tmp_path / "R.md", r, r, (1, 1, 3))
+    text = (tmp_path / "R.md").read_text(encoding="utf8")
+    assert "| potato | 2 | 0.500 |" in text and "tea has only one class" in text and "coffee has no healthy class" in text
 
 
 def test_progress_continues(tmp_path):
