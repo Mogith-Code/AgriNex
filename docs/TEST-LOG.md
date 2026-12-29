@@ -313,9 +313,8 @@ The tests ran in Chrome, because Windows security on the build PC blocks `flutte
 
 | Check | Result |
 |---|---|
-| Tests of the photo step, split, measuring, saved progress and notebook | 7 passed, 1 skipped here (no Pillow in the backend) and run by hand |
+| Tests of the photo step, split, measuring, saved progress and notebook | 9 passed, 1 skipped here (no Pillow in the backend) and run by hand |
 | Photo step on the real zips, 4 photos for each class | 86 of 86 classes found, no broken files |
-
 | First training in Colab (T4 GPU, 20 rounds, about 75 minutes) | 93.0% on 8,981 unseen photos before export |
 | Phone file as int8 | 63.7%: not good enough, not used. The export now uses float16 and stops if it loses more than 2% |
 
