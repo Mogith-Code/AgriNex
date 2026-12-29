@@ -11,6 +11,7 @@ key.properties
 
 # Datasets are added by the team later
 /ml/data/
+/[Aa]ssets/[Dd]ataset/
 
 # Build output and tools
 build/
