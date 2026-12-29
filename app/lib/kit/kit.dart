@@ -36,7 +36,7 @@ class AppScreen extends StatelessWidget {
     final pad = MediaQuery.paddingOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final bg = switch (tone) { ScreenTone.light => C.bg, ScreenTone.white => C.white, ScreenTone.dark => C.dark };
-    final bottomSpace = pinned.length >= 2 ? 200.0 : pinned.length == 1 ? 136.0 : (tabBar != null ? 32.0 : 72.0);
+    final bottomSpace = pinned.length >= 3 ? 256.0 : pinned.length == 2 ? 200.0 : pinned.length == 1 ? 136.0 : (tabBar != null ? 32.0 : 72.0);
     final side = flush ? 0.0 : 20.0;
     final column = Column(
       crossAxisAlignment: crossCenter ? CrossAxisAlignment.center : CrossAxisAlignment.stretch,
@@ -91,6 +91,9 @@ class AppScreen extends StatelessWidget {
                   ),
               ]),
             ),
+            // The main button stays above the keyboard, unless the screen is very low.
+            if (pinned.isNotEmpty && keyboard && MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom > 330)
+              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 8), child: SizedBox(width: double.infinity, child: pinned.first)),
             ?tabBar,
           ]),
         ]),
@@ -245,7 +248,7 @@ class LargeTitle extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(top: wrap ? 4 : 0),
-                  child: Text(title, style: T.large, maxLines: wrap ? 2 : 1, overflow: TextOverflow.ellipsis),
+                  child: wrap ? Text(title, style: T.large, maxLines: 2, overflow: TextOverflow.ellipsis) : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, style: T.large)), // smaller on narrow phones, never cut
                 ),
               ),
               ?right,
@@ -265,6 +268,15 @@ class AppTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tabs = officer ? _officer : _farmer;
+    // Android's Back button on a tab goes to Home first, then out of the app.
+    return PopScope(
+      canPop: active == 0 || Navigator.of(context).canPop(),
+      onPopInvokedWithResult: (popped, _) => popped ? null : reset(context, tabs.first.$3),
+      child: _bar(context, tabs),
+    );
+  }
+
+  Widget _bar(BuildContext context, List<(Ic, String, String)> tabs) {
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       decoration: const BoxDecoration(color: C.white, border: Border(top: BorderSide(color: Color(0x1A000000)))),
@@ -673,7 +685,7 @@ class Note extends StatelessWidget {
 
 /* ---------- Input ---------- */
 class Field extends StatefulWidget {
-  const Field(this.label, {super.key, this.value = '', this.placeholder, this.unit, this.help, this.prefix, this.icon, this.error, this.trailing, this.onChanged, this.onTap, this.number = false, this.obscure = false, this.lines = 1, this.maxLength});
+  const Field(this.label, {super.key, this.value = '', this.placeholder, this.unit, this.help, this.prefix, this.icon, this.error, this.trailing, this.onChanged, this.onTap, this.number = false, this.obscure = false, this.strong = false, this.next = false, this.onSubmit, this.type, this.hints, this.lines = 1, this.maxLength});
   final String label, value;
   final String? placeholder, unit, help, prefix, error;
   final Ic? icon;
@@ -683,6 +695,17 @@ class Field extends StatefulWidget {
   /// When set, the field opens a picker instead of the keyboard.
   final VoidCallback? onTap;
   final bool number, obscure;
+
+  /// The bold label of the sign-in screens.
+  final bool strong;
+  final TextInputType? type;
+
+  /// The keyboard's ✓ goes to the next field, or runs [onSubmit].
+  final bool next;
+  final VoidCallback? onSubmit;
+
+  /// Lets the phone offer a saved email and password.
+  final List<String>? hints;
   final int lines;
   final int? maxLength;
   @override
@@ -716,7 +739,7 @@ class _FieldState extends State<Field> {
     final w = widget;
     final active = _focus.hasFocus;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(w.label, style: T.foot),
+      Text(w.label, style: w.strong ? T.foot.semi : T.foot),
       gap(8),
       GestureDetector(
         onTap: w.onTap,
@@ -745,7 +768,12 @@ class _FieldState extends State<Field> {
                   obscureText: w.obscure,
                   maxLines: w.lines,
                   maxLength: w.maxLength,
-                  keyboardType: w.number ? const TextInputType.numberWithOptions(decimal: true) : null,
+                  keyboardType: w.number ? const TextInputType.numberWithOptions(decimal: true) : w.type,
+                  textInputAction: w.next ? TextInputAction.next : null,
+                  onSubmitted: w.onSubmit == null ? null : (_) => w.onSubmit!(),
+                  autofillHints: w.hints,
+                  autocorrect: w.hints == null,
+                  enableSuggestions: w.hints == null,
                   style: T.body,
                   cursorColor: C.forest,
                   onChanged: w.onChanged,
@@ -840,6 +868,7 @@ class _OtpState extends State<Otp> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
               onChanged: (v) {
                 setState(() {});
+                if (v.length == 6) _focus.unfocus();
                 widget.onChanged(v);
               },
             ),

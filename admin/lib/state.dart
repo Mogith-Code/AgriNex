@@ -1,11 +1,20 @@
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'admin_auth.dart';
+import 'admin_service.dart';
+import 'review_service.dart';
 
 /* SAMPLE DATA – not real people, payments or readings.
    Used only while `AppConfig.dummyData` is true. Firestore replaces it later. */
 
 class Farmer {
-  Farmer(this.name, this.phone, this.district, this.plan, this.device, this.joined, this.account);
+  Farmer(this.name, this.phone, this.district, this.plan, this.device, this.joined, this.account, {this.uid = '', this.acres = 1, this.lastCrop = '', this.deviceId, this.field = 'Field 1', this.renews, this.sample = false});
+
+  /// Empty for the sample farmers of the design. [sample] marks sample accounts on the server.
+  final String uid, lastCrop, field;
+  final String? deviceId, renews;
+  final double acres;
+  final bool sample;
   final String name, phone, district, plan, device, joined;
   String account;
 }
@@ -16,19 +25,28 @@ class FieldDevice {
 }
 
 class Application {
-  Application(this.name, this.district, this.qualification, this.date, this.phone, this.areas);
+  Application(this.name, this.district, this.qualification, this.date, this.phone, this.areas, {this.uid = '', this.fee = 1500, this.hasCertificate = false, this.rating, this.reviews = 0, this.visits = 0, this.earnings = 0, this.sample = false});
+  final String uid;
+  final int fee, reviews, visits, earnings;
+  final double? rating;
+  final bool hasCertificate, sample;
   final String name, district, qualification, date, phone, areas;
   String status = 'Pending approval', reason = '';
 }
 
 class ActiveOfficer {
-  const ActiveOfficer(this.name, this.areas, this.rating, this.visits, this.earnings);
+  const ActiveOfficer(this.name, this.areas, this.rating, this.visits, this.earnings, {this.sample = false});
   final String name, areas, rating, visits, earnings;
+  final bool sample;
 }
 
 class ReviewScan {
-  const ReviewScan(this.disease, this.confidence, this.district, this.date, this.order, this.image, this.farmer);
-  final String disease, confidence, district, date, image, farmer;
+  const ReviewScan(this.disease, this.confidence, this.district, this.date, this.order, this.image, this.farmer, {this.id, this.bytes, this.question = ''});
+  final String disease, confidence, district, date, image, farmer, question;
+
+  /// Set for photos from the backend. Sample scans have none.
+  final String? id;
+  final Uint8List? bytes;
   final int order;
 }
 
@@ -36,6 +54,27 @@ class CropRule {
   CropRule(this.crop, this.family, this.mMin, this.mMax, this.phMin, this.phMax, this.avoid, this.note, {this.longNote = '', this.fertilizer = '', this.treatment = ''});
   String crop, family, avoid, note, longNote, fertilizer, treatment;
   double mMin, mMax, phMin, phMax;
+
+  /// Takes over all values of [r].
+  CropRule like(CropRule r) => this
+    ..crop = r.crop
+    ..family = r.family
+    ..mMin = r.mMin
+    ..mMax = r.mMax
+    ..phMin = r.phMin
+    ..phMax = r.phMax
+    ..avoid = r.avoid
+    ..note = r.note
+    ..longNote = r.longNote
+    ..fertilizer = r.fertilizer
+    ..treatment = r.treatment;
+}
+
+class PaymentRow {
+  const PaymentRow(this.at, this.farmer, this.plan, this.amount, this.ref, this.status, {this.uid = ''});
+  final DateTime at;
+  final String farmer, plan, ref, status, uid;
+  final int amount;
 }
 
 class Alert {
@@ -49,10 +88,160 @@ class Audit {
 }
 
 class AdminState extends ChangeNotifier {
-  AdminState() {
-    if (AppConfig.dummyData) _sample();
+  factory AdminState({AdminAuth? auth, ReviewService? reviews, AdminService? remote}) {
+    const api = AppConfig.apiBaseUrl;
+    final a = auth ?? (AppConfig.dummyAuth ? DummyAdminAuth() : FirebaseAdminAuth());
+    return AdminState._(
+      a,
+      remote ?? (AppConfig.dummyAdmin ? null : AdminService(url: api, devicesUrl: AppConfig.dummyDevice ? '' : AppConfig.rtdbUrl, headers: a.headers)),
+      reviews ?? (AppConfig.dummyExpert ? null : ReviewService(url: api, headers: a.headers)),
+    );
   }
+  AdminState._(this.auth, this.remote, this.reviews) {
+    if (AppConfig.dummyData) _sample();
+    if (live) {
+      for (final list in [farmers, devices, applications, activeOfficers, rules, alerts, audit, payments]) {
+        list.clear();
+      }
+    }
+    if (reviews != null) {
+      scans.clear();
+      scansWaiting = 0;
+    }
+  }
+
+  final AdminAuth auth;
+
+  /// Null = the sample data of the design.
+  final AdminService? remote;
+  bool get live => remote != null;
+  bool failed = false, loaded = false, _refreshing = false;
+  Map<String, LiveReading>? readings;
+
+  /// The device on A07, when it is a real one.
+  FieldDevice? openDevice;
+
+  /// Reads everything again. Keeps the last data when the server does not answer.
+  Future<void> refresh() async {
+    if (!live || _refreshing) return;
+    _refreshing = true;
+    try {
+      final d = await remote!.load();
+      update(() {
+        void put<X>(List<X> list, List<X> now) => list
+          ..clear()
+          ..addAll(now);
+        put(farmers, d.farmers);
+        put(applications, d.officers);
+        put(activeOfficers, [
+          for (final o in d.officers)
+            if (o.status == 'Active') ActiveOfficer(o.name, o.areas, o.rating == null ? 'New' : '${o.rating} (${o.reviews})', '${o.visits}', lkr(o.earnings), sample: o.sample),
+        ]);
+        put(payments, d.payments);
+        // The same objects stay, because one can be open in the editor.
+        final old = {for (final r in rules) r.crop: r};
+        put(rules, [for (final r in d.rules) old[r.crop]?.like(r) ?? r]);
+        put(alerts, d.alerts);
+        put(audit, d.audit);
+        readings = d.readings;
+        put(devices, [
+          for (final f in d.farmers)
+            if (f.deviceId case final id?) _device(f, id, d.readings?[id]),
+        ]);
+        failed = false;
+        loaded = true;
+      });
+    } catch (_) {
+      update(() => failed = true);
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  static FieldDevice _device(Farmer f, String id, LiveReading? r) =>
+      FieldDevice(id, f.name, f.field, f.district, f.device, r == null ? '–' : agoText(DateTime.now().difference(r.at)), r?.moisture == null ? '–' : '${r!.moisture!.round()}%', '${r?.runs ?? '–'}', r?.firmware ?? '–');
+
+  /// Runs an action on the server, then shows the new state. Throws when the server says no.
+  Future<void> _act(Future<void> Function(AdminService s) run) async {
+    await run(remote!);
+    await refresh();
+  }
+
+  Future<void> setSuspended(Farmer f, bool on) async {
+    if (live) return _act((s) => s.setSuspended(f.uid, on));
+    update(() {
+      f.account = on ? 'Suspended' : 'Active';
+      log(on ? 'Suspended farmer' : 'Activated farmer', 'Farmers', f.name);
+    });
+  }
+
+  Future<void> saveRule(CropRule r, {required bool isNew}) async {
+    if (live) return _act((s) => s.saveRule(r));
+    update(() {
+      if (isNew) rules.add(r);
+      log(isNew ? 'Added crop rule' : 'Updated crop rule', 'Crop Rules', r.crop);
+    });
+  }
+
+  /// Returns how many farmers got it.
+  Future<int> broadcast({required String title, required String message, required String type, required String target, String value = ''}) async {
+    var n = 0;
+    await _act((s) async => n = await s.broadcast(title: title, message: message, type: type, target: target, value: value));
+    return n;
+  }
+
+  /// Null = sample scans.
+  final ReviewService? reviews;
+  bool reviewsFailed = false, _loading = false;
+
+  Future<void> loadReviews() async {
+    if (reviews == null || _loading) return;
+    _loading = true;
+    try {
+      final now = await reviews!.waiting();
+      update(() {
+        // Keep the same object for a scan that is open on the screen.
+        final old = {for (final s in scans) (s.id, s.order, s.question): s};
+        scans
+          ..clear()
+          ..addAll([for (final s in now) old[(s.id, s.order, s.question)] ?? s]);
+        scansWaiting = scans.length;
+        reviewsFailed = false;
+      });
+    } catch (_) {
+      update(() => reviewsFailed = true);
+    } finally {
+      _loading = false;
+    }
+  }
+
   bool signedIn = false;
+
+  /// Throws a [SignInError].
+  Future<void> signIn(String email, String password) async {
+    await auth.signIn(email, password);
+    if (live) {
+      await refresh();
+      if (failed) throw const SignInError('Could not reach the AgriNex server. Please try again.');
+    }
+    signedIn = true;
+  }
+
+  /// True when this browser is still signed in.
+  Future<bool> restore() async {
+    if (!await auth.restore()) return false;
+    if (live) await refresh();
+    return signedIn = !failed;
+  }
+
+  Future<void> signOut() async {
+    signedIn = false;
+    try {
+      await auth.signOut();
+    } catch (_) {
+      // Firebase was never started.
+    }
+  }
   final farmers = <Farmer>[];
   final devices = <FieldDevice>[];
   final applications = <Application>[];
@@ -61,6 +250,7 @@ class AdminState extends ChangeNotifier {
   final rules = <CropRule>[];
   final alerts = <Alert>[];
   final audit = <Audit>[];
+  final payments = <PaymentRow>[];
   int scansWaiting = AppConfig.dummyData ? 7 : 0;
 
   void update(VoidCallback change) {
@@ -71,20 +261,35 @@ class AdminState extends ChangeNotifier {
   /// Every admin action is written to the audit log.
   void log(String action, String area, String details) => audit.insert(0, Audit('Just now', 'Mathujan Vimalaraja', action, area, details, '–'));
 
-  void decide(Application a, {required bool approve, String reason = ''}) => update(() {
+  Future<void> decide(Application a, {required bool approve, String reason = ''}) async {
+    if (live) return _act((s) => s.decide(a.uid, approve: approve, reason: reason));
+    update(() {
         a.status = approve ? 'Active' : 'Rejected';
         a.reason = reason;
         if (approve) activeOfficers.insert(0, ActiveOfficer(a.name, a.areas, 'New', '0', 'LKR 0'));
         log(approve ? 'Approved officer' : 'Rejected officer', 'Soil Officers', a.name);
       });
+  }
+
+  /// Throws when the answer could not be sent; the scan then stays in the list.
+  Future<void> sendAnswer(ReviewScan s, String disease, String advice) async {
+    if (s.id != null) await reviews!.answer(s.id!, disease, advice);
+    answer(s, disease);
+  }
 
   void answer(ReviewScan s, String disease) => update(() {
         scans.remove(s);
         if (scansWaiting > 0) scansWaiting--;
-        log('Answered scan', 'Leaf Doctor', '$disease · ${s.farmer}');
+        if (!live) log('Answered scan', 'Leaf Doctor', '$disease · ${s.farmer}');
       });
 
   void _sample() {
+    payments.addAll([
+      PaymentRow(DateTime(2026, 10, 22), 'Asvinitha Thevaraja', 'Soil Report', 150, 'PH-839201901', 'Paid'),
+      PaymentRow(DateTime(2026, 10, 21), 'Ruwan J.', 'Smart Farm', 1500, 'PH-839198822', 'Failed'),
+      PaymentRow(DateTime(2026, 10, 20), 'Nimal Bandara', 'Farmer Group', 1000, 'PH-839180044', 'Refunded'),
+      PaymentRow(DateTime(2026, 10, 19), 'Mogith Chandrakumar', 'Smart Farm', 1500, 'PH-839201847', 'Paid'),
+    ]);
     farmers.addAll([
       Farmer('Mogith Chandrakumar', '+94 77 123 4567', 'Nuwara Eliya', 'Smart Farm', 'Online', '24 Jan 2026', 'Active'),
       Farmer('Asvinitha Thevaraja', '+94 71 826 1043', 'Nuwara Eliya', 'Soil Report', 'No device', '18 Feb 2026', 'Active'),

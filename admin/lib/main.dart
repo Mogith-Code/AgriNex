@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'kit.dart';
 import 'screens/business.dart';
@@ -33,8 +34,37 @@ Route<void> makeRoute(RouteSettings settings) {
     settings: RouteSettings(name: '/$id'),
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
-    pageBuilder: (_, _, _) => ListenableBuilder(listenable: admin, builder: (c, _) => KeyedSubtree(key: ValueKey(id), child: Builder(builder: screens[id]!))),
+    pageBuilder: (_, _, _) => ListenableBuilder(listenable: admin, builder: (c, _) => _Refresh(child: KeyedSubtree(key: ValueKey(id), child: Builder(builder: screens[id]!)))),
   );
+}
+
+/// Reads the newest data when a page opens and every 15 seconds.
+class _Refresh extends StatefulWidget {
+  const _Refresh({required this.child});
+  final Widget child;
+  @override
+  State<_Refresh> createState() => _RefreshState();
+}
+
+class _RefreshState extends State<_Refresh> {
+  Timer? _t;
+  void _load() => AppConfig.dummyAuth || admin.signedIn ? admin.refresh() : null;
+  @override
+  void initState() {
+    super.initState();
+    if (!admin.live) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    _t = Timer.periodic(const Duration(seconds: 15), (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class AdminApp extends StatelessWidget {

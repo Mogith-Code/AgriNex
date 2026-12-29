@@ -4,6 +4,7 @@ import 'package:app/screens/setup_screens.dart' show validPhone;
 import 'package:app/services/app_state.dart';
 import 'package:app/services/dummy_data.dart';
 import 'package:app/services/dummy_services.dart';
+import 'package:app/services/services.dart';
 import 'package:app/services/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,11 +54,16 @@ void main() {
       await tester.runAsync(() async {
         final auth = DummyAuth();
         expect(await auth.verify('77 123 4567', '000000'), isNull);
-        expect(await auth.verify('77 123 4567', DummyAuth.code), Role.farmer);
-        expect(await auth.verify('71 234 5678', DummyAuth.code), Role.officer);
+        expect((await auth.verify('77 123 4567', DummyAuth.code))!.role, Role.farmer);
+        expect((await auth.verify('071 234 5678', DummyAuth.code))!.role, Role.officer);
+        // Email and SMS open the same sample account.
+        expect((await auth.signIn(' Mogith@agrinex.lk', '12345678')).id, (await auth.verify('77 123 4567', DummyAuth.code))!.id);
+        expect((await auth.google(officer: true))!.role, Role.officer);
+        await expectLater(auth.signIn(DummyAuth.farmerEmail, '1234567'), throwsA(isA<WrongPassword>()));
         final pay = DummyPayments();
-        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Card')).ok, isTrue);
-        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Mobile wallet')).ok, isFalse);
+        const who = (name: 'Test', phone: '0770000000', city: 'Kandy');
+        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Card', payer: who)).ok, isTrue);
+        expect((await pay.pay(item: 'Smart Farm', amount: 1500, method: 'Mobile wallet', payer: who)).ok, isFalse);
       });
     });
     testWidgets('every stand-in result says it is not a trained model', (tester) async {

@@ -1,0 +1,15 @@
+{
+ "note": "SAMPLE DATA for development. Team names and made-up people, not real farmers or officers.",
+ "admins": {"admin-1": "Mathujan Vimalaraja"},
+ "farmers": [
+  {"uid": "farmer-1", "name": "Mogith Chandrakumar", "phone": "0771234567", "district": "Nuwara Eliya", "landAcres": 1.2, "lastCrop": "Potato", "plan": "Smart Farm", "deviceId": "AGX-2041", "fieldName": "Field 1"},
+  {"uid": "sample-asvinitha", "name": "Asvinitha Thevaraja", "phone": "0718261043", "district": "Nuwara Eliya", "landAcres": 2, "lastCrop": "Carrot", "plan": "Soil Report"},
+  {"uid": "sample-rubashalini", "name": "Rubashalini Rubarajan", "phone": "0764458391", "district": "Nuwara Eliya", "landAcres": 0.5, "lastCrop": "Leeks", "plan": "Smart Farm", "deviceId": "AGX-1882", "fieldName": "Field 1"}
+ ],
+ "officers": [
+  {"uid": "officer-1", "name": "Renujaan Ravichandran", "phone": "0712345678", "district": "Nuwara Eliya", "areas": "Nuwara Eliya, Kandapola", "qualification": "Diploma in Agriculture", "visitFee": 1500, "status": "active", "rating": 4.8, "reviews": 86, "visits": 124, "photo": "renujaan"},
+  {"uid": "sample-kasun", "name": "Kasun Perera", "phone": "0770000101", "district": "Nuwara Eliya", "areas": "Kandapola", "qualification": "Diploma in Agriculture", "visitFee": 1500, "status": "active", "rating": 4.6, "reviews": 54, "visits": 78, "photo": "kasun"},
+  {"uid": "sample-malini", "name": "Malini Fernando", "phone": "0770000102", "district": "Nuwara Eliya", "areas": "Nanu Oya", "qualification": "BSc Agriculture", "visitFee": 1500, "status": "active", "rating": 4.9, "reviews": 112, "visits": 151, "photo": "malini"},
+  {"uid": "sample-chamari", "name": "Chamari Jayawardena", "phone": "0712207743", "district": "Badulla", "areas": "Badulla, Bandarawela", "qualification": "BSc Agriculture", "visitFee": 1500, "status": "pending"}
+ ]
+}

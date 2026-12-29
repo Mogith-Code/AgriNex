@@ -1,21 +1,23 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:mobile_scanner/mobile_scanner.dart';
 import '../kit/kit.dart';
+import '../services/http_crops.dart' show ApiException;
+import '../services/account.dart';
 import '../services/app_state.dart';
 import '../services/dummy_data.dart';
 import '../services/dummy_services.dart';
 import '../services/models.dart';
+import 'crop_screens.dart' show num1;
+import 'home_screens.dart' show lastSeenText;
+import 'entry_screens.dart' show enterWith;
+import 'live_parts.dart';
 
-/// F01–F18: splash, onboarding, sign-in, profile, plan, payment and device link.
+/// F06–F18: SMS code, profile, plan, payment and device link.
 final Map<String, WidgetBuilder> setupScreens = {
-  'F01': (_) => _Splash(),
-  'F02': (_) => _Onboarding(0),
-  'F03': (_) => _Onboarding(1),
-  'F04': (_) => _Onboarding(2),
-  'F05': (_) => _Register(),
   'F06': (_) => _VerifyPhone(),
   'F07': (_) => _VerifyPhone(startWithError: true),
-  'F08': (_) => SignIn(),
   'F09': _profile,
   'F10': _choosePlan,
   'F11': (_) => _Payment(),
@@ -28,133 +30,21 @@ final Map<String, WidgetBuilder> setupScreens = {
   'F18': _connected,
 };
 
-String errorText(Object e) => e is NotConnectedException ? e.toString() : 'Something went wrong. Please try again.';
+String errorText(Object e) => e is NotConnectedException || e is ApiException ? e.toString() : 'Something went wrong. Please try again.';
 
 /// Phone numbers: 9 digits after +94.
 bool validPhone(String p) => RegExp(r'^0?7\d{8}$').hasMatch(p.replaceAll(RegExp(r'\D'), ''));
 
 void codeSentToast(BuildContext c) => toast(c, AppConfig.dummyAuth ? 'Demo mode: your code is ${DummyAuth.code}' : 'Code sent');
 
-class _Splash extends StatefulWidget {
-  const _Splash();
+/// F05 with PHONE_SIGN_IN=true.
+class PhoneRegister extends StatefulWidget {
+  const PhoneRegister({super.key});
   @override
-  State<_Splash> createState() => _SplashState();
+  State<PhoneRegister> createState() => _RegisterState();
 }
 
-class _SplashState extends State<_Splash> {
-  Timer? _t;
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer(const Duration(milliseconds: 1800), () {
-      if (mounted) swap(context, 'F02');
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: C.white,
-        body: Stack(alignment: Alignment.center, children: [
-          const Center(child: FullLogo(size: 240)),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 340),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3, color: C.forest, backgroundColor: C.line)),
-                gap(12),
-                Text('Preparing your farm', style: T.foot.ink2),
-              ]),
-            ),
-          ),
-        ]),
-      );
-}
-
-class _Onboarding extends StatelessWidget {
-  const _Onboarding(this.step);
-  final int step;
-  static const _pages = [
-    (Ic.seedling, 'Know what to plant next', 'AgriNex reads your soil and tells you the best crop after every harvest.'),
-    (Ic.droplet, 'Water automatically', 'Our field device turns the pump on when the soil is dry and off when it has enough water.'),
-    (Ic.camera, 'Spot leaf disease early', 'Take a photo of a sick leaf and get the disease name and what to do.'),
-  ];
-  @override
-  Widget build(BuildContext context) {
-    final (icon, title, text) = _pages[step];
-    final last = step == 2;
-    return Scaffold(
-      backgroundColor: C.bg,
-      body: Column(children: [
-        SizedBox(height: MediaQuery.paddingOf(context).top),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(children: [
-              Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 0), child: _Art(step, icon)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-                child: Column(children: [Text(title, style: T.title1, textAlign: TextAlign.center), gap(12), Text(text, style: T.body.ink2, textAlign: TextAlign.center)]),
-              ),
-            ]),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.paddingOf(context).bottom + 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: spaced([
-                for (var i = 0; i < 3; i++)
-                  Container(width: i == step ? 24 : 8, height: 8, decoration: BoxDecoration(color: i == step ? C.forest : const Color(0xFFC8D5C4), borderRadius: BorderRadius.circular(4))),
-              ], 8),
-            ),
-            gap(16),
-            Button(last ? 'Get Started' : 'Next', onTap: () => open(context, last ? 'F05' : 'F0${step + 3}')),
-            gap(8),
-            Button('Skip', kind: Btn.text, onTap: () => open(context, 'F05')),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-class _Art extends StatelessWidget {
-  const _Art(this.step, this.icon);
-  final int step;
-  final Ic icon;
-  Widget _hill(Color c, double w, double h) => Container(width: w, height: h, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.all(Radius.elliptical(w / 2, h / 2))));
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 380,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(32), gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFDDF2EE), Color(0xFFEAF6D6)])),
-        child: Stack(children: [
-          Positioned(left: 32, top: 40, child: Container(width: 56, height: 56, decoration: const BoxDecoration(color: Color(0x99F2A93B), shape: BoxShape.circle))),
-          Positioned(left: -48, bottom: -64, child: _hill(const Color(0xFF8DCB72), 288, 192)),
-          Positioned(right: -70, bottom: -80, child: _hill(const Color(0xFF5FA85D), 320, 208)),
-          Positioned(top: 96, left: 0, right: 0, child: Center(child: Container(width: 128, height: 128, alignment: Alignment.center, decoration: const BoxDecoration(color: C.white, shape: BoxShape.circle), child: AppIcon(icon, size: 64, stroke: 1.4)))),
-          if (step == 1) ...[
-            Positioned(left: 56, bottom: 40, child: Container(width: 96, height: 80, decoration: const BoxDecoration(color: C.forest, borderRadius: BorderRadius.vertical(top: Radius.circular(12))))),
-            Positioned(left: 102, bottom: 96, child: Container(width: 4, height: 40, color: C.teal)),
-          ],
-          if (step == 2) Positioned(right: 48, bottom: 32, child: Transform.rotate(angle: -.21, child: const AppIcon(Ic.leaf, size: 88, stroke: 1.4, color: C.lime))),
-        ]),
-      );
-}
-
-class _Register extends StatefulWidget {
-  const _Register();
-  @override
-  State<_Register> createState() => _RegisterState();
-}
-
-class _RegisterState extends State<_Register> {
+class _RegisterState extends State<PhoneRegister> {
   String _phone = '';
   String? _error;
   bool _busy = false;
@@ -169,6 +59,11 @@ class _RegisterState extends State<_Register> {
         app.phone = _phone;
         app.codeError = false;
       });
+      if (app.services.auth.verifiedByPhone) {
+        final a = await app.services.auth.verify(_phone, '');
+        if (mounted && a != null) await enterWith(context, a, newAccount: true);
+        return;
+      }
       codeSentToast(context);
       open(context, 'F06');
     } catch (e) {
@@ -266,14 +161,10 @@ class _VerifyPhoneState extends State<_VerifyPhone> {
     if (_code.length < 6) return setState(() => _error = true);
     setState(() => _busy = true);
     try {
-      final role = await app.services.auth.verify(app.phone, _code);
+      final a = await app.services.auth.verify(app.phone, _code);
       if (!mounted) return;
-      if (role == null) return setState(() => _error = true);
-      app.update(() {
-        app.signedIn = true;
-        app.role = Role.farmer;
-      });
-      open(context, 'F09');
+      if (a == null) return setState(() => _error = true);
+      await enterWith(context, a, newAccount: true);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -303,15 +194,15 @@ class _VerifyPhoneState extends State<_VerifyPhone> {
       );
 }
 
-/// Shared by the farmer (F08) and the soil officer (O02).
-class SignIn extends StatefulWidget {
-  const SignIn({super.key, this.officer = false});
+/// F08 and O02 with PHONE_SIGN_IN=true.
+class PhoneSignIn extends StatefulWidget {
+  const PhoneSignIn({super.key, this.officer = false});
   final bool officer;
   @override
-  State<SignIn> createState() => _SignInState();
+  State<PhoneSignIn> createState() => _SignInState();
 }
 
-class _SignInState extends State<SignIn> {
+class _SignInState extends State<PhoneSignIn> {
   late String _phone = AppConfig.dummyAuth ? (widget.officer ? '71 234 5678' : '77 123 4567') : '';
   String _code = '';
   String? _phoneError, _codeError;
@@ -321,7 +212,9 @@ class _SignInState extends State<SignIn> {
     if (!validPhone(_phone)) return setState(() => _phoneError = 'Enter a mobile number like 77 123 4567');
     try {
       await app.services.auth.sendCode(_phone);
-      if (mounted) codeSentToast(context);
+      if (!mounted) return;
+      if (app.services.auth.verifiedByPhone) return await _signIn();
+      codeSentToast(context);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     }
@@ -329,19 +222,14 @@ class _SignInState extends State<SignIn> {
 
   Future<void> _signIn() async {
     if (!validPhone(_phone)) return setState(() => _phoneError = 'Enter a mobile number like 77 123 4567');
-    if (_code.length < 6) return setState(() => _codeError = 'Enter the 6-digit code we sent you');
+    if (_code.length < 6 && !app.services.auth.verifiedByPhone) return setState(() => _codeError = 'Enter the 6-digit code we sent you');
     setState(() => _busy = true);
     try {
-      final role = await app.services.auth.verify(_phone, _code);
+      final a = await app.services.auth.verify(_phone, _code);
       if (!mounted) return;
-      if (role == null) return setState(() => _codeError = 'Wrong code, try again');
-      if (widget.officer && role != Role.officer) return setState(() => _phoneError = 'This number is not an approved soil officer');
-      app.update(() {
-        app.signedIn = true;
-        app.role = role;
-        app.phone = _phone;
-      });
-      reset(context, role == Role.officer ? 'O04' : (app.hasDevice ? 'F19' : 'F20'));
+      if (a == null) return setState(() => _codeError = 'Wrong code, try again');
+      final no = await enterWith(context, a, officer: widget.officer);
+      if (no != null && mounted) setState(() => _phoneError = no);
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -391,18 +279,26 @@ Widget _profile(BuildContext context) => AppScreen(
       pinned: [
         Button('Continue', onTap: () {
           if (app.name.trim().isEmpty) return toast(context, 'Please enter your name');
-          open(context, 'F10');
+          if (!validPhone(app.phone)) return toast(context, 'Enter a mobile number like 77 123 4567');
+          if (app.landAcres <= 0 || app.landAcres > 1000) return toast(context, 'Please enter your land size in acres');
+          app.update(() {});
+          app.syncProfile();
+          // From "Edit" on the profile there is no setup to continue.
+          app.settingUp || !app.signedIn ? open(context, 'F10') : goBack(context);
         }),
       ],
       children: [
         Field('Full name', value: app.name, onChanged: (v) => app.name = v),
         gap(16),
+        // With the SMS code the number is already proven.
+        if (!AppConfig.phoneSignIn) ...[Field('Mobile number', prefix: '+94', value: app.phone, placeholder: '77 123 4567', number: true, help: 'Soil officers use this number to call you about a visit.', onChanged: (v) => app.phone = v), gap(16)],
         Field('District', value: app.district, icon: Ic.pin, onTap: () async {
           final d = await pick(context, 'District', districts);
           if (d != null) app.update(() => app.district = d);
         }),
         gap(16),
-        const Field('Land size', value: '1.2 acres', help: 'Field 1 (1 acre) and Home garden (0.2 acre)'),
+        // The sample farmer has two fields. A new farmer starts with one.
+        if (app.demo) const Field('Land size', value: '1.2 acres', help: 'Field 1 (1 acre) and Home garden (0.2 acre)') else Field('Land size', value: num1(app.landAcres), unit: 'acres', number: true, onChanged: (v) => app.landAcres = double.tryParse(v.trim()) ?? 0),
         gap(16),
         Text('Main crops', style: T.foot),
         gap(8),
@@ -467,7 +363,6 @@ Widget _choosePlan(BuildContext context) => AppScreen(
 /// Free needs no payment. Paid plans go to the payment screen.
 void startPlan(BuildContext context, String after) {
   if (planNamed(app.chosenPlan).price == 0) {
-    app.update(() => app.plan = 'Free');
     open(context, after);
   } else {
     open(context, 'F11');
@@ -502,18 +397,17 @@ class _Payment extends StatefulWidget {
 
 class _PaymentState extends State<_Payment> {
   bool _busy = false;
+  @override
+  void dispose() {
+    app.services.payments.stopWaiting();
+    super.dispose();
+  }
+
   Future<void> _pay() async {
     setState(() => _busy = true);
     try {
-      final r = await app.services.payments.pay(item: app.chosenPlan, amount: app.payAmount, method: app.payMethod);
-      if (!mounted) return;
-      if (r.ok) {
-        app.update(() {
-          app.plan = app.chosenPlan;
-          app.receipt = r.receipt;
-        });
-      }
-      open(context, r.ok ? 'F12' : 'F13');
+      final ok = await app.pay();
+      if (mounted) open(context, ok ? 'F12' : 'F13');
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     } finally {
@@ -524,12 +418,16 @@ class _PaymentState extends State<_Payment> {
   @override
   Widget build(BuildContext context) => AppScreen(
         nav: const NavBar(title: 'Payment'),
-        pinned: [Button('Pay ${money(app.payAmount)}', onTap: _pay, busy: _busy)],
+        pinned: [
+          Button('Pay ${money(app.payAmount)}', onTap: _pay, busy: _busy),
+          if (_busy && app.services.payments.opensPage) Button('Stop waiting', kind: Btn.text, onTap: app.services.payments.stopWaiting),
+        ],
         children: [
           Group(header: 'Order summary', children: [
             KV('', money(app.payAmount), keyWidget: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(app.chosenPlan, style: T.headline), Text(app.yearly ? 'Yearly plan' : 'Monthly plan', style: T.foot.ink2)])),
             KV('Total', money(app.payAmount), valueStyle: T.title3),
           ]),
+          if (_busy && app.services.payments.opensPage) ...[gap(16), const Note('Pay on the PayHere page, then come back to the app.')],
           const SectionTitle('Payment method'),
           ...spaced([
             for (final (icon, name, text) in const [(Ic.card, 'Card', 'Visa or Mastercard'), (Ic.smartphone, 'Mobile wallet', 'Pay with your phone')])
@@ -558,15 +456,16 @@ class _PaymentState extends State<_Payment> {
 Widget _paymentOk(BuildContext context) => AppScreen(center: true, children: [
       Hero2(Ic.check, 'Payment successful', text: 'Your ${app.plan} plan is active.'),
       gap(24),
-      Group(header: 'Receipt', children: [KV('Receipt number', app.receipt), const KV('Date', 'Monday, 19 October 2026'), KV('Amount', money(app.payAmount))]),
+      Group(header: 'Receipt', children: [KV('Receipt number', app.receipt?.receipt ?? '–'), KV('Date', app.receipt == null ? '–' : fullDate(app.receipt!.at)), KV('Amount', money(app.receipt?.amount ?? app.payAmount))]),
       gap(24),
-      Button('Continue', onTap: () => reset(context, 'F14')),
+      // After setup a farmer only needs the device steps when Smart Farm is new.
+      Button('Continue', onTap: () => app.settingUp || !app.signedIn || (app.plan == 'Smart Farm' && !app.hasDevice) ? reset(context, 'F14') : reset(context, 'F60')),
     ]);
 
 Widget _paymentFailed(BuildContext context) => AppScreen(nav: const NavBar(title: 'Payment'), center: true, children: [
-      const Hero2(Ic.close, 'Payment failed', tone: Tone.danger, text: 'Your payment did not go through. No money was taken.'),
+      Hero2(Ic.close, 'Payment failed', tone: Tone.danger, text: app.payError.contains('No answer') ? 'We do not know yet if your payment went through.' : 'Your payment did not go through. No money was taken.'),
       gap(24),
-      const Note('Try again or use another payment method.', tone: NoteTone.warn, icon: Ic.alert, title: 'Card was declined'),
+      Note(app.payError.contains('No answer') ? 'Look at your payment history in a few minutes before you pay again.' : 'Try again or use another payment method.', tone: NoteTone.warn, icon: Ic.alert, title: app.payError.isEmpty ? 'Card was declined' : app.payError),
       gap(24),
       Button('Retry payment', onTap: () {
         // The demo wallet always fails, so a retry uses the card.
@@ -582,18 +481,72 @@ Widget _choosePath(BuildContext context) => AppScreen(nav: const NavBar(title: '
       gap(8),
       Text('Choose how you will send soil data.', style: T.body.ink2),
       gap(24),
-      Choice(Ic.wifi, 'Yes, connect my device', 'Scan the QR code and see live field data.', active: true, chevron: true, onTap: () => open(context, 'F15')),
+      Choice(Ic.wifi, 'Yes, connect my device', 'Scan the QR code and see live field data.', active: true, chevron: true, onTap: () => addDevice(context)),
       gap(12),
       Choice(Ic.report, "No, I'll use a soil test report", 'Upload a report from a soil officer.', chevron: true, onTap: () {
         app.update(() {
           app.hasDevice = false;
           app.useReport = true;
+          app.settingUp = false;
         });
         reset(context, 'F20');
       }),
       gap(24),
       Text('You can add a device later.', style: T.foot.ink2, textAlign: TextAlign.center),
     ]);
+
+/// The rented device is part of Smart Farm.
+Future<void> addDevice(BuildContext context) async {
+  app.addingField = false;
+  if (app.plan == 'Smart Farm') return open(context, 'F15');
+  final yes = await confirm(context, title: 'Smart Farm plan needed', message: 'The field device is part of Smart Farm, ${money(planNamed('Smart Farm').price)} a month.', cancel: 'Not now', ok: 'See plan');
+  if (!yes || !context.mounted) return;
+  app.update(() => app.chosenPlan = 'Smart Farm');
+  open(context, 'F61');
+}
+
+/// The scanner needs a phone. In a browser the frame is tapped.
+final bool _realQr = !AppConfig.dummyCamera && !kIsWeb;
+
+/// The device number in an AgriNex QR code, or null for any other code.
+String? deviceIdFrom(String? code) => RegExp(r'\bAGX-\d{4,6}\b').stringMatch(code ?? '');
+
+class _QrCamera extends StatefulWidget {
+  const _QrCamera();
+  @override
+  State<_QrCamera> createState() => _QrCameraState();
+}
+
+class _QrCameraState extends State<_QrCamera> {
+  final _scanner = MobileScannerController(formats: const [BarcodeFormat.qrCode]);
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _scanner.dispose();
+    super.dispose();
+  }
+
+  void _found(BarcodeCapture c) {
+    if (_done || c.barcodes.isEmpty) return;
+    final id = c.barcodes.map((b) => deviceIdFrom(b.rawValue)).nonNulls.firstOrNull;
+    if (id == null) return toast(context, 'This is not an AgriNex device code.');
+    _done = true;
+    app.update(() => app.deviceId = id);
+    app.device.use(id);
+    swap(context, 'F16');
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: MobileScanner(
+          controller: _scanner,
+          onDetect: _found,
+          errorBuilder: (_, _) => Center(child: Text('Allow the camera in your phone settings to scan the code.', style: T.sub.c(C.white), textAlign: TextAlign.center)),
+        ),
+      );
+}
 
 Widget _scanQr(BuildContext context) => AppScreen(
       tone: ScreenTone.dark,
@@ -606,15 +559,16 @@ Widget _scanQr(BuildContext context) => AppScreen(
         gap(24),
         Tap(
           label: 'Scan the QR code',
-          onTap: () => open(context, 'F16'),
+          onTap: _realQr ? null : () => open(context, 'F16'),
           child: Container(
             width: 288,
             height: 288,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: const Color(0x1A000000), borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0x4DFFFFFF))),
             child: Stack(alignment: Alignment.center, children: [
+              if (_realQr) const Positioned.fill(child: _QrCamera()),
               Positioned.fill(child: CustomPaint(painter: _CornerPainter())),
-              Container(width: 112, height: 112, alignment: Alignment.center, decoration: BoxDecoration(color: C.white, borderRadius: BorderRadius.circular(12)), child: const AppIcon(Ic.qr, size: 72, stroke: 1.3)),
+              if (!_realQr) Container(width: 112, height: 112, alignment: Alignment.center, decoration: BoxDecoration(color: C.white, borderRadius: BorderRadius.circular(12)), child: const AppIcon(Ic.qr, size: 72, stroke: 1.3)),
               Container(height: 2, margin: const EdgeInsets.symmetric(horizontal: 20), decoration: const BoxDecoration(color: C.lime, boxShadow: [BoxShadow(color: C.lime, blurRadius: 12)])),
             ]),
           ),
@@ -623,7 +577,7 @@ Widget _scanQr(BuildContext context) => AppScreen(
         Text('Scan the QR code on your AgriNex device', style: T.title2.c(C.white), textAlign: TextAlign.center),
         gap(8),
         Text('Hold the code inside the frame.', style: T.sub.c(white80), textAlign: TextAlign.center),
-        if (AppConfig.dummyDevice) Text('Demo mode: tap the frame to scan.', style: T.foot.c(white80), textAlign: TextAlign.center),
+        if (!_realQr) Text('Demo mode: tap the frame to scan.', style: T.foot.c(white80), textAlign: TextAlign.center),
       ],
     );
 
@@ -651,12 +605,51 @@ class _WifiState extends State<_Wifi> {
   bool _show = true;
   int _network = 0;
   String _password = AppConfig.dummyDevice ? 'GreenField-42' : '';
-  static const _networks = [('Mogith_Home', 'Strong signal'), ('Dialog 4G', 'Good signal'), ('Farm_Office', 'Weak signal')];
+  List<(String, int)> _networks = const [];
+  bool _loading = true, _joining = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    var found = <(String, int)>[];
+    try {
+      found = await app.services.setup.networks();
+    } catch (_) {
+      // Shown below as "not found".
+    }
+    if (mounted) {
+      setState(() {
+        _networks = found;
+        _network = 0;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _connect() async {
+    if (_networks.isEmpty) return toast(context, 'Choose a network first');
+    if (_password.length < 8) return toast(context, 'The Wi-Fi password needs at least 8 characters');
+    setState(() => _joining = true);
+    var ok = false;
+    try {
+      ok = await app.services.setup.connect(_networks[_network].$1, _password);
+    } catch (_) {
+      // Same message as a wrong password.
+    }
+    if (!mounted) return;
+    setState(() => _joining = false);
+    ok ? open(context, 'F17') : toast(context, 'The device could not join this Wi-Fi. Check the password.');
+  }
+
   @override
   Widget build(BuildContext context) => AppScreen(
         nav: const NavBar(title: 'Connect to Wi-Fi'),
         steps: const StepBar(2),
-        pinned: [Button('Connect', onTap: () => _password.length < 8 ? toast(context, 'The Wi-Fi password needs at least 8 characters') : open(context, 'F17'))],
+        pinned: [Button('Connect', busy: _joining, onTap: _connect)],
         children: [
           const Align(alignment: Alignment.centerLeft, child: IconTile(Ic.wifi, tone: Tile.teal, size: 56)),
           gap(16),
@@ -664,13 +657,22 @@ class _WifiState extends State<_Wifi> {
           gap(4),
           Text('The device needs Wi-Fi to send field data.', style: T.sub.ink2),
           gap(16),
-          Group(children: [
-            for (var i = 0; i < 3; i++)
+          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: C.forest))),
+          if (!_loading && _networks.isEmpty) ...[
+            Note('Open Wi-Fi in your phone settings and join “AgriNex-${app.deviceId}”. Then come back and try again.', tone: NoteTone.warn, icon: Ic.alert, title: 'Device not found'),
+            gap(12),
+            Button('Try again', kind: Btn.secondary, onTap: () {
+              setState(() => _loading = true);
+              _load();
+            }),
+          ],
+          if (_networks.isNotEmpty) Group(children: [
+            for (var i = 0; i < _networks.length; i++)
               AppRow(
                 leading: AppIcon(Ic.wifi, size: 22, color: i == _network ? C.forest : C.ink2),
                 title: _networks[i].$1,
                 titleStyle: i == _network ? T.headline : T.body,
-                subtitle: _networks[i].$2,
+                subtitle: _networks[i].$2 > -60 ? 'Strong signal' : _networks[i].$2 > -75 ? 'Good signal' : 'Weak signal',
                 chevron: false,
                 trailing: i == _network ? const AppIcon(Ic.check, size: 20, stroke: 2.6) : null,
                 onTap: () => setState(() => _network = i),
@@ -688,13 +690,21 @@ Widget _nameField(BuildContext context) => AppScreen(
       nav: const NavBar(title: 'Name your field'),
       steps: const StepBar(3),
       pinned: [
-        Button('Save field', onTap: () {
+        ActionButton('Save field', run: () async {
           if (app.fieldName.trim().isEmpty) return toast(context, 'Please enter a field name');
+          if (app.addingField) {
+            // One field for now. A list of fields needs the database.
+            app.addingField = false;
+            toast(context, 'More fields can be saved when the database is connected');
+            return goBack(context);
+          }
+          await app.linkDevice();
           app.update(() {
             app.hasDevice = true;
+            app.settingUp = false;
             app.useReport = false;
           });
-          open(context, 'F18');
+          if (context.mounted) open(context, 'F18');
         }),
       ],
       children: [
@@ -715,17 +725,17 @@ Widget _connected(BuildContext context) {
       decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [AppIcon(i, size: 20, color: C.teal), gap(8), Text(l, style: T.foot.ink2), Text(v, style: T.title2)]));
   return AppScreen(center: true, children: [
-    const Hero2(Ic.wifi, 'Device connected: Field 1', text: 'Live field data is coming in.'),
+    Hero2(Ic.wifi, 'Device connected: ${app.fieldShort}', text: 'Live field data is coming in.'),
     gap(24),
     AppCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('First live readings', style: T.title3), Text('AGX-2041 · Updated just now', style: T.foot.ink2)])), const Status(Tone.good, 'Online')]),
+        Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('First live readings', style: T.title3), Text('${app.deviceId} · ${app.device.isDummy ? 'Updated just now' : 'Updated ${lastSeenText()}'}', style: T.foot.ink2)])), app.device.online ? const Status(Tone.good, 'Online') : const Status(Tone.neutral, 'Waiting')]),
         gap(16),
-        FieldPair(tile(Ic.droplet, 'Soil moisture', '${r.moisture.round()}%'), tile(Ic.ph, 'Soil pH', r.ph.toStringAsFixed(1))),
+        FieldPair(tile(Ic.droplet, 'Soil moisture', show(r.moisture, unit: '%')), tile(Ic.ph, 'Soil pH', show(r.ph, digits: 1))),
         gap(12),
-        FieldPair(tile(Ic.thermometer, 'Soil temp.', '${r.soilTemp.round()}°C'), tile(Ic.thermometer, 'Air temp.', '${r.airTemp.round()}°C')),
+        FieldPair(tile(Ic.thermometer, 'Soil temp.', show(r.soilTemp, unit: '°C')), tile(Ic.thermometer, 'Air temp.', show(r.airTemp, unit: '°C'))),
         gap(12),
-        tile(Ic.humidity, 'Humidity', '${r.humidity.round()}%'),
+        tile(Ic.humidity, 'Humidity', show(r.humidity, unit: '%')),
       ]),
     ),
     gap(24),

@@ -1,0 +1,516 @@
+[
+ {
+  "crop": "Potato",
+  "family": "Solanaceae",
+  "legume": false,
+  "moisture": [
+   40,
+   60
+  ],
+  "ph": [
+   5.5,
+   6.6
+  ],
+  "temp": [
+   15,
+   24
+  ],
+  "avoidAfter": [
+   "Tomato",
+   "Chilli",
+   "Brinjal"
+  ],
+  "days": null,
+  "note": "Follow with a legume",
+  "tips": "Earth up the soil 30 days after planting. Remove the tops 2 weeks before harvest.",
+  "compostKgPerHa": 10000,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "Urea",
+    "kg": 55
+   },
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 270
+   },
+   {
+    "when": "Before planting",
+    "product": "MOP",
+    "kg": 125
+   },
+   {
+    "when": "After 2 weeks",
+    "product": "Urea",
+    "kg": 110
+   },
+   {
+    "when": "After 3-4 weeks",
+    "product": "Urea",
+    "kg": 165
+   },
+   {
+    "when": "After 3-4 weeks",
+    "product": "MOP",
+    "kg": 125
+   }
+  ],
+  "source": "https://doa.gov.lk/hordi-crop-potato/",
+  "toCheck": [
+   "moisture",
+   "temp low end"
+  ]
+ },
+ {
+  "crop": "Green gram",
+  "family": "Fabaceae",
+  "legume": true,
+  "moisture": [
+   35,
+   55
+  ],
+  "ph": [
+   6.0,
+   7.0
+  ],
+  "temp": [
+   25,
+   35
+  ],
+  "avoidAfter": [
+   "Beans",
+   "Cowpea"
+  ],
+  "days": [
+   60,
+   75
+  ],
+  "note": "Adds nitrogen to soil",
+  "tips": "Keep 30-40 cm between rows. Do not let water stand in the field. Cut water when the pods ripen.",
+  "compostKgPerHa": null,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "Urea",
+    "kg": 35
+   },
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 100
+   },
+   {
+    "when": "Before planting",
+    "product": "MOP",
+    "kg": 75
+   },
+   {
+    "when": "At flowering",
+    "product": "Urea",
+    "kg": 30
+   }
+  ],
+  "source": "https://doa.gov.lk/fcrdi-rardckilinochchi-crops/",
+  "toCheck": [
+   "moisture"
+  ]
+ },
+ {
+  "crop": "Maize",
+  "family": "Poaceae",
+  "legume": false,
+  "moisture": [
+   45,
+   65
+  ],
+  "ph": [
+   5.8,
+   7.0
+  ],
+  "temp": [
+   18,
+   27
+  ],
+  "avoidAfter": [
+   "Sweet corn"
+  ],
+  "days": null,
+  "note": "Use after a legume",
+  "tips": "Plant when the rains start, 60 cm between rows. Make drains for heavy rain.",
+  "compostKgPerHa": null,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 100
+   },
+   {
+    "when": "Before planting",
+    "product": "MOP",
+    "kg": 50
+   },
+   {
+    "when": "In split doses",
+    "product": "Urea",
+    "kg": 225
+   }
+  ],
+  "source": "https://doa.gov.lk/fcrdi-rardckilinochchi-crops/",
+  "toCheck": [
+   "moisture",
+   "ph",
+   "fertilizer timing"
+  ]
+ },
+ {
+  "crop": "Beans",
+  "family": "Fabaceae",
+  "legume": true,
+  "moisture": [
+   45,
+   65
+  ],
+  "ph": [
+   5.5,
+   6.5
+  ],
+  "temp": [
+   16,
+   30
+  ],
+  "avoidAfter": [
+   "Green gram",
+   "Cowpea"
+  ],
+  "days": [
+   60,
+   null
+  ],
+  "note": "Adds nitrogen to soil",
+  "tips": "Sow direct in the field. Keep the soil moist while it flowers and sets pods.",
+  "compostKgPerHa": 10000,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "Urea",
+    "kg": 110
+   },
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 270
+   },
+   {
+    "when": "Before planting",
+    "product": "MOP",
+    "kg": 75
+   },
+   {
+    "when": "After 3 weeks",
+    "product": "Urea",
+    "kg": 110
+   },
+   {
+    "when": "After 3 weeks",
+    "product": "MOP",
+    "kg": 75
+   }
+  ],
+  "source": "https://doa.gov.lk/hordi-crop-bean/",
+  "toCheck": [
+   "moisture",
+   "temp low end"
+  ]
+ },
+ {
+  "crop": "Cabbage",
+  "family": "Brassicaceae",
+  "legume": false,
+  "moisture": [
+   55,
+   70
+  ],
+  "ph": [
+   6.0,
+   6.5
+  ],
+  "temp": [
+   15,
+   22
+  ],
+  "avoidAfter": [
+   "Broccoli",
+   "Radish"
+  ],
+  "days": [
+   90,
+   110
+  ],
+  "note": "Avoid same family for 2 seasons",
+  "tips": "Plant 40 x 50 cm apart. Water well while the heads form.",
+  "compostKgPerHa": 10000,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "Urea",
+    "kg": 110
+   },
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 270
+   },
+   {
+    "when": "Before planting",
+    "product": "MOP",
+    "kg": 75
+   },
+   {
+    "when": "After 3 weeks",
+    "product": "Urea",
+    "kg": 110
+   },
+   {
+    "when": "After 3 weeks",
+    "product": "MOP",
+    "kg": 75
+   },
+   {
+    "when": "After 6 weeks",
+    "product": "Urea",
+    "kg": 110
+   },
+   {
+    "when": "After 6 weeks",
+    "product": "MOP",
+    "kg": 75
+   }
+  ],
+  "source": "https://doa.gov.lk/hordi-crop-cabbage/",
+  "toCheck": [
+   "moisture",
+   "temp"
+  ]
+ },
+ {
+  "crop": "Carrot",
+  "family": "Apiaceae",
+  "legume": false,
+  "moisture": [
+   45,
+   65
+  ],
+  "ph": [
+   6.0,
+   6.8
+  ],
+  "temp": [
+   15,
+   22
+  ],
+  "avoidAfter": [
+   "Celery",
+   "Parsley"
+  ],
+  "days": null,
+  "note": "Follow a leafy crop",
+  "tips": "Sow direct in fine, well drained soil. Thin the plants to 5 cm.",
+  "compostKgPerHa": 10000,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 270
+   },
+   {
+    "when": "After 3 weeks",
+    "product": "Urea",
+    "kg": 55
+   },
+   {
+    "when": "After 3 weeks",
+    "product": "MOP",
+    "kg": 43
+   },
+   {
+    "when": "After 6 weeks",
+    "product": "Urea",
+    "kg": 82.5
+   },
+   {
+    "when": "After 6 weeks",
+    "product": "MOP",
+    "kg": 63.5
+   },
+   {
+    "when": "After 8 weeks",
+    "product": "Urea",
+    "kg": 82.5
+   },
+   {
+    "when": "After 8 weeks",
+    "product": "MOP",
+    "kg": 63.5
+   },
+   {
+    "when": "After 9 weeks",
+    "product": "Urea",
+    "kg": 110
+   },
+   {
+    "when": "After 9 weeks",
+    "product": "MOP",
+    "kg": 85
+   }
+  ],
+  "source": "https://doa.gov.lk/hordi-crop-carrot/",
+  "toCheck": [
+   "moisture",
+   "ph",
+   "temp"
+  ]
+ },
+ {
+  "crop": "Leeks",
+  "family": "Alliaceae",
+  "legume": false,
+  "moisture": [
+   50,
+   70
+  ],
+  "ph": [
+   5.0,
+   6.0
+  ],
+  "temp": [
+   13,
+   22
+  ],
+  "avoidAfter": [
+   "Onion",
+   "Garlic"
+  ],
+  "days": [
+   135,
+   null
+  ],
+  "note": "Follow a legume",
+  "tips": "Plant 15 x 10 cm apart in raised beds with a lot of organic matter.",
+  "compostKgPerHa": 10000,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "Urea",
+    "kg": 85
+   },
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 270
+   },
+   {
+    "when": "Before planting",
+    "product": "MOP",
+    "kg": 50
+   },
+   {
+    "when": "After 1 month",
+    "product": "Urea",
+    "kg": 85
+   },
+   {
+    "when": "After 2 months",
+    "product": "Urea",
+    "kg": 85
+   },
+   {
+    "when": "After 2 months",
+    "product": "MOP",
+    "kg": 50
+   },
+   {
+    "when": "After 3 months",
+    "product": "Urea",
+    "kg": 85
+   },
+   {
+    "when": "After 4 months",
+    "product": "Urea",
+    "kg": 85
+   },
+   {
+    "when": "After 4 months",
+    "product": "MOP",
+    "kg": 50
+   }
+  ],
+  "source": "https://doa.gov.lk/hordi-crop-leek/",
+  "toCheck": [
+   "moisture",
+   "temp"
+  ]
+ },
+ {
+  "crop": "Tomato",
+  "family": "Solanaceae",
+  "legume": false,
+  "moisture": [
+   50,
+   70
+  ],
+  "ph": [
+   5.5,
+   7.5
+  ],
+  "temp": [
+   21,
+   24
+  ],
+  "avoidAfter": [
+   "Potato",
+   "Chilli",
+   "Brinjal"
+  ],
+  "days": null,
+  "note": "Wait two seasons after potato",
+  "tips": "Do not give too much water in the dry season, it cracks the fruit.",
+  "compostKgPerHa": 10000,
+  "fertilizerKgPerHa": [
+   {
+    "when": "Before planting",
+    "product": "Urea",
+    "kg": 65
+   },
+   {
+    "when": "Before planting",
+    "product": "TSP",
+    "kg": 325
+   },
+   {
+    "when": "Before planting",
+    "product": "MOP",
+    "kg": 65
+   },
+   {
+    "when": "After 3 weeks",
+    "product": "Urea",
+    "kg": 65
+   },
+   {
+    "when": "After 6 weeks",
+    "product": "Urea",
+    "kg": 65
+   },
+   {
+    "when": "After 6 weeks",
+    "product": "MOP",
+    "kg": 65
+   }
+  ],
+  "source": "https://doa.gov.lk/hordi-crop-tomato/",
+  "toCheck": [
+   "moisture"
+  ]
+ }
+]

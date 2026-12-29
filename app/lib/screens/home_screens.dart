@@ -1,7 +1,12 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../kit/chart.dart';
 import '../kit/kit.dart';
+import '../services/account.dart' show dayName;
 import '../services/app_state.dart';
+import '../services/models.dart';
+import 'live_parts.dart' show ActionButton;
+import 'setup_screens.dart' show addDevice;
 
 /// F19–F28: home, live monitoring, watering and device.
 final Map<String, WidgetBuilder> homeScreens = {
@@ -18,21 +23,50 @@ final Map<String, WidgetBuilder> homeScreens = {
   'F28': _offline,
 };
 
-const _fieldTitle = 'Field 1 · Potato plot';
+String get _fieldTitle => app.fieldTitle;
+
+/// "morning". The design always shows the morning.
+String partOfDay(DateTime t, {bool sample = false}) => sample || t.hour < 12 ? 'morning' : t.hour < 17 ? 'afternoon' : 'evening';
+
+/// "2 min ago". The dummy device keeps the text from the design.
+String lastSeenText() {
+  final d = app.device, t = d.lastSeen;
+  if (d.isDummy) return '2 min ago';
+  if (t == null) return d.loading ? 'connecting…' : 'no data yet';
+  final m = DateTime.now().difference(t).inMinutes;
+  return m < 1 ? 'just now' : m < 60 ? '$m min ago' : m < 1440 ? '${m ~/ 60} h ago' : '${m ~/ 1440} days ago';
+}
+
+const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+String clockText(DateTime t) => '${(t.hour + 11) % 12 + 1}:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
+
+/// Sends a command and tells the farmer when it did not work.
+Future<bool> tell(BuildContext context, Future<CommandResult> command, {String? done}) async {
+  final d = app.device;
+  final r = await command;
+  if (!context.mounted) return r == CommandResult.done;
+  if (r == CommandResult.done && done != null) toast(context, done);
+  if (r == CommandResult.noAnswer) toast(context, 'The device did not answer. Check its power and internet.');
+  if (r == CommandResult.refused) {
+    toast(context, d.reading.fault ? 'The pump did not start. The moisture probe has a problem.' : d.resting ? 'The pump is resting after a long run. Try again in 10 minutes.' : 'The pump did not start.');
+  }
+  return r == CommandResult.done;
+}
 
 Widget _header(BuildContext context) => LargeTitle(
-      'Good morning, ${app.firstName}',
-      right: Transform.translate(offset: const Offset(8, 0), child: IconAction(Ic.bell, 'Notifications', badge: app.notificationsRead ? null : '3', onTap: () => open(context, 'F57'))),
+      'Good ${partOfDay(app.now(), sample: app.sampleTime)}, ${app.firstName}',
+      right: Transform.translate(offset: const Offset(8, 0), child: IconAction(Ic.bell, 'Notifications', badge: app.newNotices == 0 ? null : '${app.newNotices}', onTap: () => open(context, 'F57'))),
       child: Row(children: [
         const LogoMark(size: 28),
         hgap(8),
-        Expanded(child: Text('Thursday, 22 October', style: T.sub.ink2)),
-        Transform.translate(offset: const Offset(8, 0), child: TextAction('Field 1', style: T.sub, icon: Ic.chevron, onTap: () => pickField(context))),
+        Expanded(child: Text(dayName(app.now()), style: T.sub.ink2)),
+        Transform.translate(offset: const Offset(8, 0), child: TextAction(app.fieldShort, style: T.sub, icon: Ic.chevron, onTap: () => pickField(context))),
       ]),
     );
 
 Future<void> pickField(BuildContext context) async {
-  final f = await pick(context, 'Choose a field', ['Field 1', 'Home garden']);
+  final f = await pick(context, 'Choose a field', [app.fieldShort, if (app.demo) 'Home garden']);
   if (f == 'Home garden' && context.mounted) open(context, 'F28');
 }
 
@@ -94,32 +128,50 @@ class _Tiles extends StatelessWidget {
       );
 }
 
+/// The words of F67. [retry] runs while the button waits.
+List<Widget> noInternet(Future<void> Function() retry) => [
+      const Hero2(Ic.wifiOff, 'No internet', tone: Tone.warn, text: 'Check your connection and try again. Automatic watering still works on your device.'),
+      gap(24),
+      ActionButton('Try again', run: retry),
+    ];
+
 Widget _home(BuildContext context) {
   final r = app.device.reading;
+  final d = app.device;
+  if (d.noInternet) return AppScreen(nav: _header(context), tabBar: const AppTabBar(0), center: true, children: noInternet(d.refresh));
   final low = r.moisture < r.target.$1;
+  final noPh = r.ph.isNaN, noProbe = r.fault || r.moisture.isNaN;
+  (String?, Tone) state(bool missing, bool bad, String badWord) => missing ? (d.loading ? null : 'No reading', Tone.danger) : (bad ? badWord : 'Good', bad ? Tone.warn : Tone.good);
+  final (soilWord, soilTone) = state(noProbe, low, 'Low');
+  final (phWord, phTone) = state(noPh, r.ph < 5 || r.ph > 7.5, 'Check');
+  final (humWord, humTone) = state(r.humidity.isNaN, r.humidity >= 75, 'High');
   return AppScreen(
     nav: _header(context),
     tabBar: const AppTabBar(0),
     children: [
       AppCard(
-        onTap: () => open(context, 'F21'),
+        onTap: () => open(context, !d.online && !d.loading ? 'F28' : r.fault ? 'F27' : 'F21'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_fieldTitle, style: T.title3), Text('Last updated 2 min ago', style: T.foot.ink2)])),
-            Status(r.pump ? Tone.on : Tone.neutral, 'Pump ${r.pump ? 'ON' : 'OFF'} · ${r.mode == 'auto' ? 'Auto mode' : 'Manual'}', icon: r.pump ? Ic.pump : null),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_fieldTitle, style: T.title3), Text('Last updated ${lastSeenText()}', style: T.foot.ink2)])),
+            if (!d.online && !d.loading) const Status(Tone.warn, 'Offline', icon: Ic.wifiOff) else if (!d.loading) Status(r.pump ? Tone.on : Tone.neutral, 'Pump ${r.pump ? 'ON' : 'OFF'} · ${r.mode == 'auto' ? 'Auto mode' : 'Manual'}', icon: r.pump ? Ic.pump : null),
           ]),
           gap(16),
-          FieldPair2(_Sensor(Ic.droplet, 'Soil moisture', '${r.moisture.round()}%', low ? 'Low' : 'Good', low ? Tone.warn : Tone.good), _Sensor(Ic.ph, 'Soil pH', r.ph.toStringAsFixed(1), 'Good')),
+          FieldPair2(_Sensor(Ic.droplet, 'Soil moisture', show(r.moisture, unit: '%'), soilWord, soilTone), _Sensor(Ic.ph, 'Soil pH', show(r.ph, digits: 1), phWord, phTone)),
           gap(8),
-          FieldPair2(_Sensor(Ic.thermometer, 'Soil temp.', '${r.soilTemp.round()}°C'), _Sensor(Ic.thermometer, 'Air temp.', '${r.airTemp.round()}°C')),
+          FieldPair2(_Sensor(Ic.thermometer, 'Soil temp.', show(r.soilTemp, unit: '°C')), _Sensor(Ic.thermometer, 'Air temp.', show(r.airTemp, unit: '°C'))),
           gap(8),
-          _Sensor(Ic.humidity, 'Humidity', '${r.humidity.round()}%', r.humidity >= 75 ? 'High' : 'Good', r.humidity >= 75 ? Tone.warn : Tone.good),
+          _Sensor(Ic.humidity, 'Humidity', show(r.humidity, unit: '%'), humWord, humTone),
         ]),
       ),
       const SectionTitle('Farm tools'),
       const _Tiles(),
       gap(24),
-      Group(children: [AppRow(icon: Ic.check, title: 'Watering finished', titleStyle: T.headline, subtitle: '35 L used at 6:10 AM', onTap: () => open(context, 'F22'))]),
+      Group(children: [
+        d.isDummy
+            ? AppRow(icon: Ic.check, title: 'Watering finished', titleStyle: T.headline, subtitle: '35 L used at 6:10 AM', onTap: () => open(context, 'F22'))
+            : AppRow(icon: r.pumpRuns > 0 ? Ic.check : Ic.droplet, title: r.pumpRuns > 0 ? 'Watered today' : 'No watering yet today', titleStyle: T.headline, subtitle: r.pumpRuns > 0 ? '${r.litresToday.round()} L used · ${r.pumpRuns} pump ${r.pumpRuns == 1 ? 'run' : 'runs'}' : 'The pump starts when the soil is dry', onTap: () => open(context, 'F22')),
+      ]),
     ],
   );
 }
@@ -144,7 +196,7 @@ Widget _homeNoDevice(BuildContext context) => AppScreen(nav: _header(context), t
           gap(24),
           Button('Add a soil report', icon: Ic.report, onTap: () => open(context, 'F30')),
           gap(12),
-          Button('Get a device', kind: Btn.secondary, icon: Ic.wifi, onTap: () => open(context, 'F15')),
+          Button('Get a device', kind: Btn.secondary, icon: Ic.wifi, onTap: () => addDevice(context)),
         ]),
       ),
       const SectionTitle('Farm tools'),
@@ -171,11 +223,53 @@ class _LiveState extends State<_Live> {
     ['16 Oct', '19 Oct', 'Now'],
     ['22 Sep', '7 Oct', 'Now'],
   ];
+  static const _days = [1, 7, 30];
+  List<HourSummary>? _past; // null = the dummy device, which uses the sample lines
+  bool _loading = false, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!app.device.isDummy) _load();
+  }
+
+  Future<void> _load() async {
+    _past = const [];
+    _loading = true;
+    try {
+      _past = await app.device.history(30);
+    } catch (_) {
+      _failed = true;
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  /// At most 24 points: the average of each part of the chosen time.
+  static List<double> _line(List<HourSummary> all, int range, double Function(HourSummary) value) {
+    final now = DateTime.now(), hours = _days[range] * 24, step = hours / 24;
+    final parts = List.generate(24, (_) => <double>[]);
+    for (final h in all) {
+      final i = 23 - (now.difference(h.time).inMinutes / 60 / step).floor(), v = value(h);
+      if (i >= 0 && i < 24 && !v.isNaN) parts[i].add(v);
+    }
+    return [for (final p in parts) if (p.isNotEmpty) p.reduce((a, b) => a + b) / p.length];
+  }
+
+  static List<String> _pastLabels(int range) {
+    final now = DateTime.now(), whole = Duration(days: _days[range]);
+    String text(DateTime t) => range == 0 ? clockText(t) : '${t.day} ${_months[t.month - 1].substring(0, 3)}';
+    return [text(now.subtract(whole)), text(now.subtract(whole ~/ 2)), 'Now'];
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = app.device.reading;
+    final past = _past;
+    List<double> line(List<double> sample, double Function(HourSummary) pickValue, double now) => [...past == null ? sample : _line(past, _range, pickValue), if (!now.isNaN) now];
+    final soil = past == null ? [..._series[_range], if (!r.moisture.isNaN) r.moisture] : line(const [], (h) => h.moisture, r.moisture);
+    final week = past == null ? 123 + r.litresToday : r.litresToday + _litresBeforeToday(past);
     Widget small(String l, String v, List<double> a, double min, double max) => AppCard(
-        pad: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l, style: T.caption.ink2), Text(v, style: T.title3), gap(4), MiniChart(a, min: min, max: max, height: 40)]));
+        pad: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l, style: T.caption.ink2), Text(v, style: T.title3), gap(4), MiniChart(a, min: [min, ...a].reduce(math.min), max: [max, ...a].reduce(math.max), height: 40)]));
     Widget stat(String l, String v, [bool link = false]) => Expanded(
         child: Tap(
             onTap: link ? () => open(context, 'F22') : null,
@@ -191,25 +285,95 @@ class _LiveState extends State<_Live> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Soil moisture', style: T.title3), Text('Target ${r.target.$1}–${r.target.$2}%', style: T.foot.ink2)])),
-              Text('${r.moisture.round()}%', style: T.title1),
+              Text(show(r.moisture, unit: '%'), style: T.title1),
             ]),
             gap(8),
-            MiniChart([..._series[_range], r.moisture], min: 20, max: 75, band: (r.target.$1.toDouble(), r.target.$2.toDouble()), height: 140),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final l in _labels[_range]) Text(l, style: T.caption.ink2)]),
+            if (_failed) const Note('The history could not be loaded. Check your internet.', tone: NoteTone.warn, icon: Ic.alert) else if (soil.length < 2) SizedBox(height: 140, child: Center(child: Text(_loading ? 'Loading…' : 'No history yet', style: T.sub.ink2))) else MiniChart(soil, min: 20, max: 75, band: (r.target.$1.toDouble(), r.target.$2.toDouble()), height: 140),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final l in past == null ? _labels[_range] : _pastLabels(_range)) Text(l, style: T.caption.ink2)]),
           ]),
         ),
         gap(12),
-        FieldPair2(small('Soil pH', r.ph.toStringAsFixed(1), const [6.3, 6.4, 6.4, 6.4], 5.8, 6.8), small('Soil temp.', '${r.soilTemp.round()}°C', const [19, 20, 22, 21], 15, 26)),
+        FieldPair2(small('Soil pH', show(r.ph, digits: 1), line(const [6.3, 6.4, 6.4], (h) => h.ph, r.ph), 5.8, 6.8), small('Soil temp.', show(r.soilTemp, unit: '°C'), line(const [19, 20, 22], (h) => h.soilTemp, r.soilTemp), 15, 26)),
         gap(8),
-        FieldPair2(small('Air temp.', '${r.airTemp.round()}°C', const [20, 22, 25, 24], 15, 30), small('Humidity', '${r.humidity.round()}%', const [82, 76, 74, 78], 60, 95)),
+        FieldPair2(small('Air temp.', show(r.airTemp, unit: '°C'), line(const [20, 22, 25], (h) => h.airTemp, r.airTemp), 15, 30), small('Humidity', show(r.humidity, unit: '%'), line(const [82, 76, 74], (h) => h.humidity, r.humidity), 60, 95)),
         gap(12),
-        Row(children: [stat('Water today', '${r.litresToday.round()} L'), hgap(8), stat('This week', '${123 + r.litresToday.round()} L', true), hgap(8), stat('Pump runs', '${r.pumpRuns} today', true)]),
+        Row(children: [stat('Water today', '${r.litresToday.round()} L'), hgap(8), stat('This week', '${week.round()} L', true), hgap(8), stat('Pump runs', '${r.pumpRuns} today', true)]),
       ],
     );
   }
 }
 
+/// Today's water comes from the live message, so only earlier days are added here.
+double _litresBeforeToday(List<HourSummary> all) {
+  final now = DateTime.now(), today = DateTime(now.year, now.month, now.day), from = today.subtract(const Duration(days: 6));
+  return all.where((h) => h.time.isBefore(today) && !h.time.isBefore(from)).fold(0, (a, h) => a + h.litres);
+}
+
+class _PumpHistory extends StatefulWidget {
+  const _PumpHistory();
+  @override
+  State<_PumpHistory> createState() => _PumpHistoryState();
+}
+
+class _PumpHistoryState extends State<_PumpHistory> {
+  late Future<List<HourSummary>> _load = app.device.history(7);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: _load,
+        builder: (context, s) {
+          const nav = NavBar(title: 'Pump history');
+          if (s.connectionState != ConnectionState.done) return const AppScreen(nav: nav, center: true, crossCenter: true, children: [CircularProgressIndicator(color: C.forest)]);
+          if (s.hasError) {
+            return AppScreen(nav: nav, center: true, children: [
+              const Hero2(Ic.wifiOff, 'No internet', tone: Tone.warn, text: 'Check your connection and try again. Automatic watering still works on your device.'),
+              gap(24),
+              Button('Try again', onTap: () => setState(() => _load = app.device.history(7))),
+            ]);
+          }
+          final now = DateTime.now(), runs = [for (final h in s.data!) ...h.runs]..sort((a, b) => b.start.compareTo(a.start));
+          final litres = _litresBeforeToday(s.data!) + app.device.reading.litresToday;
+          final byDay = <DateTime, List<PumpRun>>{};
+          for (final r in runs) {
+            byDay.putIfAbsent(DateTime(r.start.year, r.start.month, r.start.day), () => []).add(r);
+          }
+          String day(DateTime d) {
+            final n = DateTime(now.year, now.month, now.day).difference(d).inHours / 24;
+            return '${n.round() == 0 ? 'Today · ' : n.round() == 1 ? 'Yesterday · ' : ''}${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+          }
+
+          return AppScreen(nav: nav, children: [
+            ForestCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Water used this week', style: T.foot.c(white80)),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: Text('${litres.round()} L', style: T.large.c(C.lime))), Text('${runs.length} pump ${runs.length == 1 ? 'run' : 'runs'}', style: T.sub.c(C.white))]),
+              ]),
+            ),
+            if (runs.isEmpty) ...[gap(48), Text('No pump runs yet', style: T.sub.ink2, textAlign: TextAlign.center)],
+            for (final MapEntry(:key, :value) in byDay.entries) ...[
+              gap(24),
+              Group(header: day(key), children: [
+                for (final r in value)
+                  AppRow(
+                    icon: r.manual ? Ic.user : Ic.droplet,
+                    tile: Tile.teal,
+                    title: '${clockText(r.start).split(' ').first}–${clockText(r.start.add(r.length))}',
+                    titleStyle: T.headline,
+                    subtitle: r.manual ? 'Manual' : 'Soil below target',
+                    chevron: false,
+                    value: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('${r.litres.round()} L', style: T.headline), Text(r.length.inMinutes < 1 ? '${r.length.inSeconds} s' : '${r.length.inMinutes} min', style: T.foot.ink2)]),
+                  ),
+              ]),
+            ],
+            gap(16),
+            Text('A new run is listed after the hour ends.', style: T.foot.ink2, textAlign: TextAlign.center),
+          ]);
+        },
+      );
+}
+
 Widget _pumpHistory(BuildContext context) {
+  if (!app.device.isDummy) return const _PumpHistory();
   const days = [
     ('Today · Thursday, 22 October', '6:00–6:10 AM', '10 min', '35 L', false),
     ('Yesterday · Wednesday, 21 October', '6:04–6:12 AM', '8 min', '30 L', false),
@@ -254,6 +418,7 @@ class _Watering extends StatefulWidget {
 class _WateringState extends State<_Watering> {
   String _crop = 'Potato';
   RangeValues? _drag;
+  bool _sending = false;
 
   @override
   void initState() {
@@ -264,12 +429,11 @@ class _WateringState extends State<_Watering> {
   Future<void> _ask() async {
     final yes = await confirm(context, icon: Ic.pump, title: 'Turn the pump on for 10 minutes?', message: _fieldTitle, cancel: 'Cancel', ok: 'Start');
     if (!yes || !mounted) return;
-    app.device.waterNow();
-    if (app.device.reading.pump) {
-      open(context, 'F25');
-    } else {
-      toast(context, 'The pump did not start. It may be resting or offline.');
-    }
+    setState(() => _sending = true);
+    final ok = await tell(context, app.device.waterNow());
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (ok) open(context, 'F25');
   }
 
   @override
@@ -279,12 +443,12 @@ class _WateringState extends State<_Watering> {
       return AppScreen(nav: const LargeTitle('Smart watering'), tabBar: const AppTabBar(2), center: true, children: [
         const Hero2(Ic.lock, 'Needs a device', tone: Tone.info, text: 'Connect an AgriNex device to water your field automatically.'),
         gap(24),
-        Button('Get a device', icon: Ic.wifi, onTap: () => open(context, 'F15')),
+        Button('Get a device', icon: Ic.wifi, onTap: () => addDevice(context)),
       ]);
     }
     final v = _drag ?? RangeValues(r.target.$1.toDouble(), r.target.$2.toDouble());
     return AppScreen(nav: const LargeTitle('Smart watering'), tabBar: const AppTabBar(2), children: [
-      Group(children: [AppRow(title: 'Auto mode', titleStyle: T.headline, subtitle: 'Device waters when soil is dry', trailing: Toggle(r.mode == 'auto', label: 'Auto mode', onChanged: app.device.setAuto))]),
+      Group(children: [AppRow(title: 'Auto mode', titleStyle: T.headline, subtitle: 'Device waters when soil is dry', trailing: Toggle(r.mode == 'auto', label: 'Auto mode', onChanged: (on) => tell(context, app.device.setAuto(on))))]),
       gap(16),
       AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -296,7 +460,7 @@ class _WateringState extends State<_Watering> {
               final c = await pick(context, 'Crop', targets.keys.toList());
               if (c == null) return;
               setState(() => _crop = c);
-              app.device.setTarget(targets[c]!.$1, targets[c]!.$2);
+              if (context.mounted) await tell(context, app.device.setTarget(targets[c]!.$1, targets[c]!.$2));
             },
             child: Container(
               height: 52,
@@ -329,7 +493,7 @@ class _WateringState extends State<_Watering> {
                   if (x.end - x.start >= 5) setState(() => _drag = x);
                 },
                 onChangeEnd: (x) {
-                  app.device.setTarget(v.start.round(), v.end.round());
+                  tell(context, app.device.setTarget(v.start.round(), v.end.round()));
                   setState(() => _drag = null);
                 },
               ),
@@ -352,11 +516,10 @@ class _WateringState extends State<_Watering> {
         ]),
       ),
       gap(24),
-      Button(r.pump ? 'See pump running' : 'Water now', icon: Ic.droplet, onTap: r.pump ? () => open(context, 'F25') : _ask),
+      Button(_sending ? 'Asking the device…' : r.pump ? 'See pump running' : 'Water now', icon: Ic.droplet, onTap: _sending ? null : r.pump ? () => open(context, 'F25') : _ask),
       gap(12),
       Button('Stop pump', kind: Btn.destructive, icon: Ic.close, onTap: () {
-        app.device.stop();
-        toast(context, 'Pump is off. Turn on Auto mode to water again.');
+        tell(context, app.device.stop(), done: 'Pump is off. Turn on Auto mode to water again.');
       }),
       gap(24),
       const Note('Watering rules run on your device, so it keeps working even without internet.', title: 'Works without internet'),
@@ -395,9 +558,8 @@ class _PumpRunningState extends State<_PumpRunning> {
       crossCenter: true,
       pinned: [
         on
-            ? Button('Stop pump', kind: Btn.destructive, icon: Ic.close, onTap: () {
-                d.stop();
-                goBack(context);
+            ? Button('Stop pump', kind: Btn.destructive, icon: Ic.close, onTap: () async {
+                if (await tell(context, d.stop()) && context.mounted) goBack(context);
               })
             : Button('Back to Smart watering', onTap: () => reset(context, 'F23')),
       ],
@@ -407,7 +569,7 @@ class _PumpRunningState extends State<_PumpRunning> {
           width: 224,
           height: 224,
           child: Stack(alignment: Alignment.center, children: [
-            Positioned.fill(child: Padding(padding: const EdgeInsets.all(6), child: CircularProgressIndicator(value: on ? left.inSeconds / 600 : 0, strokeWidth: 12, color: C.forest, backgroundColor: C.line))),
+            Positioned.fill(child: Padding(padding: const EdgeInsets.all(6), child: CircularProgressIndicator(value: on ? (left.inSeconds / (d.reading.mode == 'auto' ? 1200 : 600)).clamp(0, 1).toDouble() : 0, strokeWidth: 12, color: C.forest, backgroundColor: C.line))),
             Column(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 48, height: 48, alignment: Alignment.center, decoration: const BoxDecoration(color: C.forest, shape: BoxShape.circle), child: const AppIcon(Ic.pump, size: 26, color: C.lime)),
               gap(12),
@@ -425,9 +587,9 @@ class _PumpRunningState extends State<_PumpRunning> {
         gap(24),
         AppCard(
           child: Column(children: [
-            Row(children: [Expanded(child: Text('Soil moisture', style: T.sub.ink2)), Text('${d.startMoisture.round()}% → ${now.round()}%', style: T.headline)]),
+            Row(children: [Expanded(child: Text('Soil moisture', style: T.sub.ink2)), Text('${show(d.startMoisture, unit: '%')} → ${show(now, unit: '%')}', style: T.headline)]),
             gap(12),
-            Bar(now / 100),
+            Bar(now.isNaN ? 0 : now / 100),
           ]),
         ),
         gap(16),
@@ -452,8 +614,18 @@ class _DeviceState extends State<_Device> {
     if (widget.askRemove) WidgetsBinding.instance.addPostFrameCallback((_) => _remove());
   }
 
+  Future<void> _test() async {
+    final d = app.device;
+    if (d.isDummy) return swap(context, 'F26');
+    // Auto again tells the device that the farmer has checked the field.
+    final ok = d.reading.mode == 'auto' ? await tell(context, d.setAuto(true)) : true;
+    await d.refresh();
+    if (!mounted || !ok) return;
+    d.reading.fault ? toast(context, 'The probe still has a problem.') : swap(context, 'F26');
+  }
+
   Future<void> _remove() async {
-    final yes = await confirm(context, title: 'Remove this device?', message: 'Field 1 will stop sending live readings and automatic watering will stop.', cancel: 'Cancel', ok: 'Remove', destructive: true);
+    final yes = await confirm(context, title: 'Remove this device?', message: '${app.fieldShort} will stop sending live readings and automatic watering will stop.', cancel: 'Cancel', ok: 'Remove', destructive: true);
     if (!yes || !mounted) return;
     app.device.stop();
     app.update(() {
@@ -465,7 +637,13 @@ class _DeviceState extends State<_Device> {
 
   @override
   Widget build(BuildContext context) {
-    final fault = widget.fault || app.device.reading.fault;
+    final d = app.device, r = d.reading;
+    final fault = r.fault || (widget.fault && d.isDummy);
+    // A full run that changed nothing: the probe gives a number, but it cannot be trusted.
+    final stuck = r.fault && !r.moisture.isNaN;
+    final missing = [fault, r.ph.isNaN, r.soilTemp.isNaN, r.airTemp.isNaN, r.humidity.isNaN, false];
+    final known = d.lastSeen != null || d.isDummy;
+    final signal = d.rssi;
     Widget info(String l, String v) => Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l, style: T.foot.c(white80)), Text(v, style: T.headline.c(C.white))]));
     return AppScreen(
       nav: NavBar(title: 'Device details', right: IconAction(Ic.settings, 'Device settings', onTap: () => pick(context, 'Device settings', ['Rename device', 'Change Wi-Fi']).then((v) {
@@ -478,13 +656,13 @@ class _DeviceState extends State<_Device> {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(width: 48, height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: BorderRadius.circular(12)), child: const AppIcon(Ic.wifi, size: 26, color: C.lime)),
               hgap(12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Field 1 Device', style: T.title3.c(C.white)), Text('ESP32 · AGX-2041', style: T.foot.c(white80))])),
-              fault ? const Status(Tone.warn, 'Sensor fault') : const Status(Tone.good, 'Online'),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${app.fieldShort} Device', style: T.title3.c(C.white)), Text('ESP32 · AGX-2041', style: T.foot.c(white80))])),
+              fault ? const Status(Tone.warn, 'Sensor fault') : d.online ? const Status(Tone.good, 'Online') : Status(Tone.warn, d.loading ? 'Connecting' : 'Offline', icon: Ic.wifiOff),
             ]),
             gap(16),
             Container(height: 1, color: const Color(0x26FFFFFF)),
             gap(16),
-            Row(children: [info('Wi-Fi signal', 'Strong'), info('Last sync', '2 min ago')]),
+            Row(children: [info('Wi-Fi signal', signal == null || !d.online ? '–' : signal > -60 ? 'Strong' : signal > -75 ? 'Good' : 'Weak'), info('Last sync', lastSeenText())]),
           ]),
         ),
         if (fault) ...[
@@ -495,19 +673,19 @@ class _DeviceState extends State<_Device> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const AppIcon(Ic.alert, size: 22, color: C.dangerFg),
               hgap(12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Soil moisture: no reading', style: T.headline.c(C.dangerFg)), gap(4), Text('Watering paused for safety. Check the moisture probe cable.', style: T.sub)])),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(stuck ? 'Soil moisture does not change' : 'Soil moisture: no reading', style: T.headline.c(C.dangerFg)), gap(4), Text(stuck ? 'Watering paused for safety. Check the probe, the pipe and the water supply.' : 'Watering paused for safety. Check the moisture probe cable.', style: T.sub)])),
             ]),
           ),
         ],
         gap(24),
         Group(header: 'Sensor health', children: [
           for (var i = 0; i < _sensors.length; i++)
-            AppRow(icon: _sensors[i].$1, tile: fault && i == 0 ? Tile.danger : Tile.teal, title: _sensors[i].$2, trailing: fault && i == 0 ? const Status(Tone.danger, 'No reading') : const Status(Tone.good, 'OK')),
+            AppRow(icon: _sensors[i].$1, tile: known && missing[i] ? Tile.danger : Tile.teal, title: _sensors[i].$2, trailing: !known ? const Status(Tone.neutral, 'Waiting') : missing[i] ? Status(Tone.danger, stuck && i == 0 ? 'Not changing' : 'No reading') : const Status(Tone.good, 'OK')),
         ]),
         gap(24),
-        const Group(children: [KV('Firmware version', 'v1.8.4 · Up to date')]),
+        Group(children: [KV('Firmware version', d.isDummy ? '${d.firmware} · Up to date' : d.firmware)]),
         gap(24),
-        if (fault) ...[Button('Run sensor test', icon: Ic.settings, onTap: () => swap(context, 'F26')), gap(12)],
+        if (fault) ...[Button('Run sensor test', icon: Ic.settings, onTap: _test), gap(12)],
         Button('Recalibrate sensors', kind: Btn.secondary, onTap: () => toast(context, 'Put the probe in dry air, then in water. The device saves both readings.')),
         gap(12),
         Button('Remove device', kind: Btn.destructive, onTap: _remove),
@@ -523,11 +701,11 @@ Widget _offline(BuildContext context) => AppScreen(nav: const NavBar(title: 'Dev
           hgap(12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Status(Tone.warn, 'Offline', icon: Ic.wifiOff),
+              !app.device.isDummy && app.device.online ? const Status(Tone.good, 'Online') : const Status(Tone.warn, 'Offline', icon: Ic.wifiOff),
               gap(8),
-              Text('Garden device is offline since 9:40 AM', style: T.title3),
+              Text(app.device.isDummy ? 'Garden device is offline since 9:40 AM' : app.device.online ? '${app.fieldShort} device is online' : '${app.fieldShort} device is offline${app.device.lastSeen == null ? '' : ' since ${clockText(app.device.lastSeen!)}'}', style: T.title3),
               gap(4),
-              Text('Home garden · 0.2 acre. Live readings are not available.', style: T.sub.ink2),
+              Text(app.device.isDummy ? 'Home garden · 0.2 acre. Live readings are not available.' : app.device.online ? 'Live readings are coming in.' : 'Live readings are not available.', style: T.sub.ink2),
             ]),
           ),
         ]),
@@ -545,7 +723,10 @@ Widget _offline(BuildContext context) => AppScreen(nav: const NavBar(title: 'Dev
         ]),
       ),
       gap(16),
-      Button('Check connection', icon: Ic.wifi, onTap: () => open(context, 'F26')),
+      Button('Check connection', icon: Ic.wifi, onTap: () async {
+        await app.device.refresh();
+        if (context.mounted) open(context, 'F26');
+      }),
       gap(24),
       const Note('Watering rules run on the device. They keep working while it is offline.', title: 'Automatic watering continues'),
       gap(16),

@@ -3,9 +3,11 @@ library;
 
 import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/material.dart';
+import 'admin_service.dart';
 import 'state.dart';
 
 export 'package:agrinex_ui/agrinex_ui.dart';
+export 'admin_service.dart' show AdminException, LiveReading, dateText, lkr, thousands;
 export 'state.dart';
 
 void go(BuildContext context, String id) => Navigator.of(context).pushReplacementNamed('/$id');
@@ -25,6 +27,20 @@ Future<bool> ask(BuildContext context, String title, String text, String ok) asy
       ),
     ) ??
     false;
+
+/// Runs [work] and shows the reason when the server says no. True when it worked.
+Future<bool> attempt(BuildContext context, Future<void> Function() work) async {
+  try {
+    await work();
+    return true;
+  } catch (e) {
+    if (context.mounted) toast(context, e is AdminException ? e.message : 'Something went wrong. Please try again.');
+    return false;
+  }
+}
+
+/// A name, marked when it is a sample account on the server.
+Widget personCell(String name, bool sample) => Row(children: [Flexible(child: Text(name, style: T.small.w(FontWeight.w700), overflow: TextOverflow.ellipsis)), if (sample) ...[hgap(6), const Tag('Sample', bg: C.warnBg, fg: C.warnFg, small: true)]]);
 
 /// Clickable area with a hover shade and keyboard focus.
 class Hit extends StatelessWidget {
@@ -55,13 +71,16 @@ const _menu = [
 ];
 
 class Shell extends StatelessWidget {
-  const Shell({super.key, required this.active, required this.title, required this.subtitle, required this.children, this.actions, this.drawer, this.drawerWidth = 520, this.onCloseDrawer, this.dim = true});
+  const Shell({super.key, required this.active, required this.title, required this.subtitle, required this.children, this.actions, this.drawer, this.drawerWidth = 520, this.onCloseDrawer, this.dim = true, this.sample});
   final String active, title, subtitle;
   final List<Widget> children;
   final Widget? actions, drawer;
   final double drawerWidth;
   final VoidCallback? onCloseDrawer;
   final bool dim;
+
+  /// False when this page shows real records. Null: it follows the DUMMY_ADMIN switch.
+  final bool? sample;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -79,7 +98,7 @@ class Shell extends StatelessWidget {
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [Text(title, style: T.h1), if (AppConfig.dummyData) ...[hgap(12), const Tag('Sample data', bg: C.warnBg, fg: C.warnFg)]]),
+                            Row(children: [Text(title, style: T.h1), if (AppConfig.dummyData && (sample ?? !admin.live)) ...[hgap(12), const Tag('Sample data', bg: C.warnBg, fg: C.warnFg)]]),
                             gap(4),
                             Text(subtitle, style: T.small.ink2),
                           ]),
@@ -87,7 +106,8 @@ class Shell extends StatelessWidget {
                         ?actions,
                       ]),
                       gap(24),
-                      ...children,
+                      if (admin.failed) ...[Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: C.warnBg, borderRadius: BorderRadius.circular(12)), child: Text('Could not reach the server. ${admin.loaded ? 'This is the last data we have.' : ''} Trying again…', style: T.small.c(C.warnFg))), gap(16)],
+                      if (admin.live && !admin.loaded && !admin.failed && (sample ?? true)) Panel(child: Text('Loading…', style: T.small.ink2)) else ...children,
                     ]),
                   ),
                 ),
@@ -176,7 +196,7 @@ class Shell extends StatelessWidget {
               decoration: const BoxDecoration(color: C.bg, shape: BoxShape.circle),
               child: Stack(alignment: Alignment.center, children: [
                 const AppIcon(Ic.bell, size: 20),
-                Positioned(right: 0, top: 0, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: C.danger, shape: BoxShape.circle, border: Border.all(color: C.white, width: 2)))),
+                if (!admin.live || admin.scansWaiting > 0) Positioned(right: 0, top: 0, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: C.danger, shape: BoxShape.circle, border: Border.all(color: C.white, width: 2)))),
               ]),
             ),
           ),
@@ -188,7 +208,7 @@ class Shell extends StatelessWidget {
             color: C.white,
             position: PopupMenuPosition.under,
             onSelected: (_) {
-              admin.signedIn = false;
+              admin.signOut();
               go(context, 'A01');
             },
             itemBuilder: (_) => [PopupMenuItem(value: 'out', child: Text('Sign out', style: T.small))],
@@ -269,8 +289,11 @@ class PanelTitle extends StatelessWidget {
 }
 
 class Kpi extends StatelessWidget {
-  const Kpi(this.icon, this.label, this.value, this.detail, this.bg, this.fg, {super.key});
+  const Kpi(this.icon, this.label, this.value, this.detail, this.bg, this.fg, {super.key, this.trend = true});
   final Ic icon;
+
+  /// Shows the up arrow. False when [detail] is only a count.
+  final bool trend;
   final String label, value, detail;
   final Color bg, fg;
   @override
@@ -279,9 +302,8 @@ class Kpi extends StatelessWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(width: 44, height: 44, alignment: Alignment.center, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)), child: AppIcon(icon, size: 22, color: fg)),
             const Spacer(),
-            const AppIcon(Ic.up, size: 14, color: C.mid),
-            hgap(4),
-            Text(detail, style: T.caption.c(C.mid)),
+            if (trend) ...[const AppIcon(Ic.up, size: 14, color: C.mid), hgap(4)],
+            Text(detail, style: T.caption.c(trend ? C.mid : C.ink2)),
           ]),
           gap(16),
           Text(value, style: T.display, maxLines: 1),

@@ -1,0 +1,1140 @@
+{
+  "info": {
+    "name": "AgriNex API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{idToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "idToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Recommend Crop",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/recommend/crop",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "recommend",
+            "crop"
+          ],
+          "query": []
+        },
+        "description": "The 3 best crops, the crops to avoid and a 3-season plan.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fieldId\": \"field-1\",\n  \"season\": \"Maha\",\n  \"lastCrop\": \"Potato\",\n  \"readings\": {\n    \"moisture\": 42,\n    \"ph\": 6.4,\n    \"soilTemp\": 21,\n    \"airTemp\": 24,\n    \"humidity\": 78\n  },\n  \"soilReport\": {\n    \"N\": 18,\n    \"P\": 24,\n    \"K\": 110,\n    \"pH\": 6.4,\n    \"EC\": 0.8\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "Recommend Fertilizer",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/recommend/fertilizer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "recommend",
+            "fertilizer"
+          ],
+          "query": []
+        },
+        "description": "Doses for one acre.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"crop\": \"Beans\",\n  \"N\": 18,\n  \"P\": 24,\n  \"K\": 110,\n  \"moisture\": 42\n}"
+        }
+      }
+    },
+    {
+      "name": "Watering Advice",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/watering/advice",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "watering",
+            "advice"
+          ],
+          "query": []
+        },
+        "description": "Advice only. The device keeps its own safety rules.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"crop\": \"Potato\",\n  \"moisture\": 38\n}"
+        }
+      }
+    },
+    {
+      "name": "Rain",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/weather?lat=6.95&lng=80.79",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "weather"
+          ],
+          "query": [
+            {
+              "key": "lat",
+              "value": "6.95"
+            },
+            {
+              "key": "lng",
+              "value": "80.79"
+            }
+          ]
+        },
+        "description": "Rain for the next 7 days."
+      }
+    },
+    {
+      "name": "My Scans",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Ask Expert",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"photo\": \"<JPEG as base64>\",\n  \"disease\": \"Potato Early Blight\",\n  \"confidence\": 54,\n  \"second\": \"Potato Late Blight\",\n  \"secondConfidence\": 39,\n  \"source\": \"demo\",\n  \"fieldName\": \"Field 1\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Photo",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans/{id}/photo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans",
+            "{id}",
+            "photo"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Follow Up",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/scans/{id}/follow-up",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "scans",
+            "{id}",
+            "follow-up"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"question\": \"Can I still harvest?\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Waiting",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/scans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "scans"
+          ],
+          "query": []
+        },
+        "description": "Scans that wait for an answer, oldest first."
+      }
+    },
+    {
+      "name": "Answer",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/scans/{id}/answer",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "scans",
+            "{id}",
+            "answer"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"disease\": \"Potato Early Blight\",\n  \"advice\": \"Remove the leaves with spots.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Account",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "account"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "My Payments",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments"
+          ],
+          "query": []
+        },
+        "description": "Newest first. Payments that were never finished are left out."
+      }
+    },
+    {
+      "name": "Start Payment",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"plan\": \"Smart Farm\",\n  \"yearly\": false,\n  \"name\": \"Test Farmer\",\n  \"phone\": \"0770000000\",\n  \"city\": \"Nuwara Eliya\"\n}"
+        }
+      }
+    },
+    {
+      "name": "One Payment",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments",
+            "{id}"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Cancel Plan",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/plan/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "plan",
+            "cancel"
+          ],
+          "query": []
+        },
+        "description": "Ends the plan now, as F60B says. The farmer returns the device."
+      }
+    },
+    {
+      "name": "Payhere Notify",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/payments/payhere/notify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payments",
+            "payhere",
+            "notify"
+          ],
+          "query": []
+        },
+        "description": "Called by PayHere, not by the app. A form with `md5sig`."
+      }
+    },
+    {
+      "name": "Mine",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/notifications",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "notifications"
+          ],
+          "query": []
+        },
+        "description": "Newest first."
+      }
+    },
+    {
+      "name": "Read",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/notifications/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "notifications",
+            "read"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ids\": [\n    \"<notification id>\"\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Push Token",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/push-token",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "push-token"
+          ],
+          "query": []
+        },
+        "description": "Called after sign-in and when the alert settings change.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"<phone token from Firebase>\",\n  \"alerts\": [\n    \"watering\",\n    \"soil\",\n    \"offline\",\n    \"disease\"\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Forget",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/push-token/remove",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "push-token",
+            "remove"
+          ],
+          "query": []
+        },
+        "description": "Called at sign-out.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"<phone token from Firebase>\",\n  \"alerts\": []\n}"
+        }
+      }
+    },
+    {
+      "name": "My Profile",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "profile"
+          ],
+          "query": []
+        },
+        "description": "For a farmer who signs in on a new phone."
+      }
+    },
+    {
+      "name": "Save Profile",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "profile"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test Farmer\",\n  \"phone\": \"0770000000\",\n  \"district\": \"Nuwara Eliya\",\n  \"landAcres\": 1,\n  \"lastCrop\": \"Potato\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Link Device",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/device",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "device"
+          ],
+          "query": []
+        },
+        "description": "After the QR code was scanned. A device has only one farmer.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deviceId\": \"AGX-3001\",\n  \"fieldName\": \"Field 1\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Officers",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officers"
+          ],
+          "query": []
+        },
+        "description": "Approved officers. `taken` has the times that are already booked."
+      }
+    },
+    {
+      "name": "My Officer",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officer/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officer",
+            "me"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Apply",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officer/apply",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officer",
+            "apply"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test Officer\",\n  \"phone\": \"0710000000\",\n  \"district\": \"Kandy\",\n  \"areas\": \"Kandy, Matale\",\n  \"qualification\": \"Diploma in Agriculture\",\n  \"visitFee\": 1500,\n  \"certificate\": \"<JPEG as base64>\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Edit",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officer/profile",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officer",
+            "profile"
+          ],
+          "query": []
+        },
+        "description": "Name, district and qualification were checked by an admin, so they stay.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"areas\": \"Kandy, Matale\",\n  \"visitFee\": 1500\n}"
+        }
+      }
+    },
+    {
+      "name": "Mine",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "bookings"
+          ],
+          "query": []
+        },
+        "description": "Newest first."
+      }
+    },
+    {
+      "name": "Book",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "bookings"
+          ],
+          "query": []
+        },
+        "description": "No payment is taken here. The design has no checkout for bookings.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"officerUid\": \"officer-1\",\n  \"day\": \"2027-01-05\",\n  \"time\": \"9:00 AM\",\n  \"fieldName\": \"Field 1\",\n  \"fieldAcres\": 1,\n  \"notes\": \"The gate is on the left.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Cancel",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/bookings/{id}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "bookings",
+            "{id}",
+            "cancel"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "My Reports",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/reports",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "reports"
+          ],
+          "query": []
+        },
+        "description": "Newest first."
+      }
+    },
+    {
+      "name": "Requests",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officer/bookings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officer",
+            "bookings"
+          ],
+          "query": []
+        },
+        "description": "All requests and visits, the next visit first."
+      }
+    },
+    {
+      "name": "Send Report",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officer/bookings/{id}/report",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officer",
+            "bookings",
+            "{id}",
+            "report"
+          ],
+          "query": []
+        },
+        "description": "Finishes the visit and gives the farmer the soil values. Must stay above the accept/decline route, which also matches this path.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"N\": 18,\n  \"P\": 24,\n  \"K\": 110,\n  \"pH\": 6.4,\n  \"EC\": 0.8,\n  \"testDate\": \"5 Jan 2027\",\n  \"notes\": \"Add compost before planting.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Decide",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officer/bookings/{id}/{decision}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officer",
+            "bookings",
+            "{id}",
+            "{decision}"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Sent",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/officer/reports",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "officer",
+            "reports"
+          ],
+          "query": []
+        },
+        "description": "Newest first."
+      }
+    },
+    {
+      "name": "Farmers",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/farmers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "farmers"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Suspend",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/farmers/{uid}/{change}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "farmers",
+            "{uid}",
+            "{change}"
+          ],
+          "query": []
+        },
+        "description": "A suspended farmer cannot use the API. The device keeps watering by its own rules."
+      }
+    },
+    {
+      "name": "Officers",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/officers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "officers"
+          ],
+          "query": []
+        },
+        "description": "Newest application first."
+      }
+    },
+    {
+      "name": "Certificate",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/officers/{uid}/certificate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "officers",
+            "{uid}",
+            "certificate"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Approve",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/officers/{uid}/approve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "officers",
+            "{uid}",
+            "approve"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Reject",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/officers/{uid}/reject",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "officers",
+            "{uid}",
+            "reject"
+          ],
+          "query": []
+        },
+        "description": "",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"The certificate cannot be read.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Payments",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "payments"
+          ],
+          "query": []
+        },
+        "description": "Newest first. Payments that were never finished are left out."
+      }
+    },
+    {
+      "name": "Crop Rules",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/crop-rules",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "crop-rules"
+          ],
+          "query": []
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "Save Rule",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/crop-rules",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "crop-rules"
+          ],
+          "query": []
+        },
+        "description": "Changes a crop, or adds a new one. The next crop advice already uses it.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"crop\": \"Potato\",\n  \"family\": \"Solanaceae\",\n  \"moisture\": [\n    40,\n    60\n  ],\n  \"ph\": [\n    5.5,\n    6.6\n  ],\n  \"avoidAfter\": [\n    \"Tomato\",\n    \"Chilli\",\n    \"Brinjal\"\n  ],\n  \"note\": \"Follow with a legume.\",\n  \"fertilizerText\": \"\",\n  \"treatmentText\": \"\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Broadcast",
+      "request": {
+        "method": "POST",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/broadcast",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "broadcast"
+          ],
+          "query": []
+        },
+        "description": "Sends one message to all farmers, a district or a plan. Suspended farmers are left out.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Heavy rain expected\",\n  \"message\": \"Check your drains today.\",\n  \"type\": \"Weather\",\n  \"target\": \"district\",\n  \"value\": \"Nuwara Eliya\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Alerts",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/alerts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "alerts"
+          ],
+          "query": []
+        },
+        "description": "Newest first."
+      }
+    },
+    {
+      "name": "Log",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/audit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "audit"
+          ],
+          "query": []
+        },
+        "description": "Newest first."
+      }
+    }
+  ]
+}

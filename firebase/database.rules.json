@@ -24,7 +24,8 @@
             "$other": { ".validate": false }
           },
           "waterMinutes": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
-          "ts": { ".validate": "newData.isNumber()" },
+          "lessHours": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 72" },
+          "ts": { ".validate": "newData.isNumber() && newData.val() <= now" },
           "$other": { ".validate": false }
         },
         "history": {

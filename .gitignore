@@ -28,3 +28,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# Firebase values of one project (tool/firebase_defines.py)
+firebase.defines.json
+
+# Device passwords and keys
+secrets.h
