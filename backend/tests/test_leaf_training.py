@@ -88,3 +88,10 @@ def test_progress_continues(tmp_path):
 def test_the_notebook_has_the_newest_code():
     assert make_notebook.FILE.read_text(encoding="utf8") == make_notebook.notebook(), "Run python ml/leaf/make_notebook.py"
     ast.parse(make_notebook.CONNECT)
+
+
+def test_compile_names_its_settings():
+    """Keras 3 has loss_weights where Keras 2 had metrics, so nothing is given by position."""
+    tree = ast.parse(Path(t.__file__).read_text(encoding="utf8"))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "compile"]
+    assert calls and all(not c.args and {k.arg for k in c.keywords} == {"optimizer", "loss", "metrics"} for c in calls)

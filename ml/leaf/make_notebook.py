@@ -33,8 +33,8 @@ def cells():
         text("# AgriNex Leaf Doctor training\nRun the cells from top to bottom. If Colab stops, open this notebook again and run all cells again: it continues from the last saved round."),
         text("## 1. Connect Google Drive and check the files\nBoth files must say OK."), code(CONNECT),
         text("## 2. Load the training code"), *[code(f"%%writefile /content/ml/{n}\n{p.read_text(encoding='utf8')}") for n, p in SCRIPTS.items()],
-        text("## 3. Quick test of the code\nUses made-up pictures. It must end with \"the code works\"."), code("!AGRINEX_OUT=/content/sample python /content/ml/leaf/train_leaf.py --sample"),
-        text("## 4. Prepare the photos (no GPU needed)\nMakes one small file in Drive. This is done only once."), code("!python /content/ml/leaf/prepare_leaf.py"),
+        text("## 3. Quick test of the code\nUses made-up pictures. It must end with \"the code works\"."), code('!rm -rf /content/sample\n!AGRINEX_OUT=/content/sample python /content/ml/leaf/train_leaf.py --sample\nassert Path("/content/sample/leaf_doctor.tflite").exists(), "The quick test failed. Send the message above."'),
+        text("## 4. Prepare the photos (no GPU needed)\nMakes one small file in Drive. This is done only once."), code('!python /content/ml/leaf/prepare_leaf.py\nassert (RUN / "leaf_photos.zip").exists(), "The photos are not ready. Send the message above."'),
         text("## 5. Train (GPU needed)\nIf it says \"No GPU\": Runtime > Change runtime type > GPU, then run all cells again."), code("!python /content/ml/leaf/train_leaf.py"),
         text("## 6. Finished\nThe result is in Google Drive: `AgriNex/leaf-doctor/result/` (`leaf_doctor.tflite`, `labels.txt`, `REPORT.md`)."),
     ]

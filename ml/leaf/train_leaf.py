@@ -125,7 +125,7 @@ def train(tf, parts, names, folder):
                 model = keras.models.load_model(folder / "best.keras")
             for layer in model.layers:
                 layer.trainable = stage > 0 or isinstance(layer, keras.layers.Dense)  # the batch statistics stay, because of training=False
-            model.compile(keras.optimizers.Adam(rate), "sparse_categorical_crossentropy", ["accuracy"])
+            model.compile(optimizer=keras.optimizers.Adam(rate), loss="sparse_categorical_crossentropy", metrics=["accuracy"])
         while at.at["round"] < rounds and at.at["bad"] < PATIENCE:
             print(f"Part {stage + 1} of {len(STAGES)}, round {at.at['round'] + 1} of at most {rounds}", flush=True)
             loss = model.fit(fit, validation_data=check, epochs=1, class_weight=weight, verbose=2).history["val_loss"][0]
