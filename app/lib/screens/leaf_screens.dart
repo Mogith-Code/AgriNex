@@ -4,6 +4,7 @@ import '../services/account.dart' hide clockTime, sameDay;
 import '../services/app_state.dart';
 import '../services/share.dart';
 import '../services/dummy_data.dart';
+import '../services/leaf_diseases.dart';
 import '../services/models.dart';
 import 'analysing.dart';
 import 'home_screens.dart' show tell;
@@ -31,7 +32,19 @@ final Map<String, WidgetBuilder> leafScreens = {
 /// 1 November
 String _reset() => dayName(nextMonth(app.now())).split(', ').last;
 
-void _scan(BuildContext context, String next) => open(context, app.scansLeft ? next : 'F56');
+/// Asks which plant it is, then goes on. The demo knows only potato and does not ask.
+Future<void> _choosePlant(BuildContext context, void Function() next) async {
+  if (!app.scansLeft) return open(context, 'F56');
+  final plants = app.services.leaf.plants;
+  if (plants.isNotEmpty) {
+    const other = 'Another plant';
+    final name = await pick(context, 'Which plant is it?', [...plants.values, other]);
+    if (name == null || !context.mounted) return;
+    if (name == other) return toast(context, 'Leaf Doctor does not know this plant yet. Please ask your agriculture officer.');
+    app.leafPlant = plants.entries.firstWhere((p) => p.value == name).key;
+  }
+  next();
+}
 
 Future<void> _gallery(BuildContext context) async {
   if (!app.scansLeft) return open(context, 'F56');
@@ -119,10 +132,10 @@ Widget _home(BuildContext context) {
             gap(24),
             Button('Scan a leaf', icon: Ic.camera, onTap: () {
               app.useSample(Img.late);
-              _scan(context, 'F47');
+              _choosePlant(context, () => open(context, 'F47'));
             }),
             gap(12),
-            Button('Upload from gallery', kind: Btn.secondary, icon: Ic.gallery, onTap: () => _gallery(context)),
+            Button('Upload from gallery', kind: Btn.secondary, icon: Ic.gallery, onTap: () => _choosePlant(context, () => _gallery(context))),
           ]),
         ),
       ]),
@@ -163,7 +176,7 @@ Widget _cameraFrame(BuildContext context, Widget view, {required Widget flash, r
         Positioned.fill(child: Container(color: const Color(0x40000000))),
         Column(children: [
           SizedBox(height: MediaQuery.paddingOf(context).top),
-          NavBar(title: 'Scan a leaf', light: true, right: flash),
+          NavBar(title: app.services.leaf.plants.isEmpty ? 'Scan a leaf' : '${leafPlants[app.leafPlant]} leaf', light: true, right: flash),
           Expanded(
             // Not over the message when there is no picture.
             child: !frame ? const SizedBox() : Center(
@@ -265,26 +278,20 @@ Widget _tips(String title, List<String> steps) => AppCard(
 
 Widget _checks(String title, List<String> items) => AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(title, style: T.title3), gap(12), CheckList(items)]));
 
-/// What to do for each disease. Other names get the general steps.
-const _general = ['Remove infected leaves and keep them away from the field.', 'Avoid overhead watering. Keep leaves dry.', 'Apply a recommended fungicide as advised by your agriculture officer.'];
-const _steps = {
-  'Bacterial Wilt': ['Pull out sick plants with their roots and take them out of the field.', 'Do not let water run from sick plants to healthy ones.', 'There is no spray that cures it. Do not plant potato, tomato, chilli or brinjal here next season.'],
-  'Virus disease': ['Pull out sick plants so it does not spread.', 'Control small insects such as aphids. Ask your agriculture officer how.', 'Use healthy, certified seed next time.'],
-  'Pest damage': ['Look under the leaves for insects and eggs.', 'Remove badly damaged leaves.', 'Ask your agriculture officer before you spray.'],
-};
-
 Widget _disease(BuildContext context) {
   final r = app.leaf ?? const LeafResult('Potato Late Blight', 91, fungal: true, source: 'demo');
+  final marked = app.leafBytes == null && r.source != 'trained';
+  final steps = diseaseNamed(r.name)?.steps ?? generalSteps;
   final humidity = app.device.reading.humidity;
   // A real device says itself whether it waters less.
   final less = app.device.isDummy ? app.reduceWatering : app.device.lessWater;
   return AppScreen(nav: const NavBar(title: 'Leaf Doctor result'), children: [
     LayoutBuilder(
       builder: (_, box) => Stack(children: [
-        Photo(app.leafImage, bytes: app.leafBytes, width: double.infinity, height: 300, radius: 16, alignment: Alignment.topCenter, label: app.leafBytes == null ? 'Leaf with the affected area highlighted' : 'Your leaf photo'),
+        Photo(app.leafImage, bytes: app.leafBytes, width: double.infinity, height: 300, radius: 16, alignment: Alignment.topCenter, label: marked ? 'Leaf with the affected area highlighted' : 'Your leaf photo'),
         // The model names the disease; it does not find the place. So only the sample photo has a mark.
-        if (app.leafBytes == null) Positioned(left: box.maxWidth * .11, top: 21, child: Container(width: box.maxWidth * .36, height: 102, decoration: BoxDecoration(color: const Color(0x1AD9534F), border: Border.all(color: C.danger, width: 2), borderRadius: BorderRadius.all(Radius.elliptical(box.maxWidth * .18, 51))))),
-        if (app.leafBytes == null) Positioned(left: 12, bottom: 12, child: _tag('Affected areas highlighted')),
+        if (marked) Positioned(left: box.maxWidth * .11, top: 21, child: Container(width: box.maxWidth * .36, height: 102, decoration: BoxDecoration(color: const Color(0x1AD9534F), border: Border.all(color: C.danger, width: 2), borderRadius: BorderRadius.all(Radius.elliptical(box.maxWidth * .18, 51))))),
+        if (marked) Positioned(left: 12, bottom: 12, child: _tag('Affected areas highlighted')),
       ]),
     ),
     gap(16),
@@ -295,7 +302,8 @@ Widget _disease(BuildContext context) {
       if (r.source != 'trained') ...[hgap(12), const Status(Tone.warn, 'Moderate')],
     ]),
     gap(16),
-    _tips('What to do now', _steps[r.name] ?? _general),
+    _tips('What to do now', steps),
+    if (r.source == 'trained') ...[gap(8), Text('General advice. Your agriculture officer knows what is best for your field.', style: T.foot.ink2)],
     gap(16),
     _checks('Prevention', const ['Check nearby plants every day', 'Give plants more space for airflow', 'Clean tools after use']),
     // Business rule: humidity 75 % or more and a fungal disease.
@@ -324,7 +332,7 @@ Widget _disease(BuildContext context) {
     gap(12),
     Button('Ask an expert', kind: Btn.secondary, icon: Ic.user, onTap: () => _ask(context)),
     gap(12),
-    Button('Share', kind: Btn.text, icon: Ic.share, onTap: () => share(context, () => shareText('AgriNex Leaf Doctor: ${r.name}, ${r.confidence}% confidence${r.source == 'trained' ? '' : ' (demo result)'}.\nWhat to do now:\n${(_steps[r.name] ?? _general).map((x) => '- $x').join('\n')}'))),
+    Button('Share', kind: Btn.text, icon: Ic.share, onTap: () => share(context, () => shareText('AgriNex Leaf Doctor: ${r.name}, ${r.confidence}% confidence${r.source == 'trained' ? '' : ' (demo result)'}.\nWhat to do now:\n${steps.map((x) => '- $x').join('\n')}'))),
   ]);
 }
 
@@ -343,7 +351,7 @@ Widget _healthy(BuildContext context) {
       const Hero2(Ic.check, 'Your leaf looks healthy', text: 'We did not find signs of disease.'),
       gap(24),
       DemoTag(show: r.source != 'trained'),
-      Stack(children: [Photo(Img.healthy, bytes: app.leafBytes, width: double.infinity, height: 192, radius: 16, label: 'Healthy potato leaf'), Positioned(left: 12, bottom: 12, child: Status(Tone.good, '${r.confidence}% healthy'))]),
+      Stack(children: [Photo(r.source == 'trained' ? app.leafImage : Img.healthy, bytes: app.leafBytes, width: double.infinity, height: 192, radius: 16, label: 'Healthy ${r.plant.toLowerCase()} leaf'), Positioned(left: 12, bottom: 12, child: Status(Tone.good, '${r.confidence}% healthy'))]),
       gap(16),
       _checks('Keep it healthy', const ['Water the soil, not the leaves', 'Check new leaves each week', 'Keep enough space between plants']),
     ],
@@ -352,25 +360,24 @@ Widget _healthy(BuildContext context) {
 
 Widget _unsure(BuildContext context) {
   final r = app.leaf != null && !app.leaf!.sure ? app.leaf! : const LeafResult('Potato Early Blight', 54, second: 'Potato Late Blight', secondConfidence: 39, source: 'demo');
-  const signs = {'Potato Early Blight': 'Spots have dark rings', 'Potato Late Blight': 'Brown marks near leaf edge', 'Leaf spot': 'Small round brown spots'};
   final guesses = [(r.name, r.confidence), (r.second, r.secondConfidence)];
   return AppScreen(
     nav: const NavBar(title: 'Leaf Doctor result'),
     pinned: [Button('Ask an expert', onTap: () => _ask(context)), Button('Retake photo', kind: Btn.secondary, onTap: () => swap(context, 'F47'))],
     children: [
       gap(8),
-      Hero2(Ic.help, "We're not sure", tone: Tone.warn, text: r.checked ? 'Confidence ${r.confidence}%. The signs match more than one disease.' : 'Leaf Doctor is not trained yet, so it cannot name the disease on your own photo.'),
+      Hero2(Ic.help, "We're not sure", tone: Tone.warn, text: r.checked ? (r.fits ? 'Confidence ${r.confidence}%. The signs match more than one disease.' : 'This does not look like a clear ${r.plant.toLowerCase()} leaf. Take a new photo of one leaf in good light.') : 'Leaf Doctor is not trained yet, so it cannot name the disease on your own photo.'),
       gap(24),
       DemoTag(show: r.source != 'trained'),
       if (!r.checked) Photo(app.leafImage, bytes: app.leafBytes, width: double.infinity, height: 240, radius: 16, label: 'Your leaf photo'),
-      if (r.checked) for (var i = 0; i < 2; i++) ...[
+      if (r.checked && r.fits) for (var i = 0; i < 2; i++) ...[
         if (i > 0) gap(12),
         AppCard(
           border: i == 0 ? C.warn : null,
           child: Row(children: [
             Container(width: 44, height: 44, alignment: Alignment.center, decoration: const BoxDecoration(color: C.warnBg, shape: BoxShape.circle), child: Text('${i + 1}', style: T.title3.c(C.warnFg))),
             hgap(12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(guesses[i].$1, style: T.headline), Text(signs[guesses[i].$1] ?? '', style: T.foot.ink2)])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(guesses[i].$1, style: T.headline), Text(guesses[i].$1 == healthyLeaf ? 'No signs of disease' : diseaseNamed(guesses[i].$1)?.sign ?? '', style: T.foot.ink2)])),
             Text('${guesses[i].$2}%', style: T.headline),
           ]),
         ),
@@ -423,7 +430,7 @@ Widget _sent(BuildContext context) {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Photo(app.leaf == null && app.leafBytes == null ? Img.early : app.leafImage, bytes: app.leafBytes, width: 56, height: 56, radius: 10, label: 'Leaf scan'),
           hgap(12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Potato leaf · ${app.fieldShort}', style: T.headline), Text(e == null ? 'Sent today at 9:41 AM' : 'Sent ${_day(e.sentAt)} at ${_clock(e.sentAt)}', style: T.foot.ink2), gap(8), const Status(Tone.info, 'Expert reviewing')])),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${app.leaf?.plant ?? 'Potato'} leaf · ${app.fieldShort}', style: T.headline), Text(e == null ? 'Sent today at 9:41 AM' : 'Sent ${_day(e.sentAt)} at ${_clock(e.sentAt)}', style: T.foot.ink2), gap(8), const Status(Tone.info, 'Expert reviewing')])),
         ]),
       ),
       gap(16),
