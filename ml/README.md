@@ -26,7 +26,7 @@ Each script checks the column names, compares the models, saves to `ml/models/` 
 2. Open `ml/leaf/AgriNex_Leaf_Doctor.ipynb` in Colab and run the cells from top to bottom.
 3. The result is in Drive under `AgriNex/leaf-doctor/result/`. Copy `leaf_doctor.tflite` and `labels.txt` to `app/assets/models/` and `REPORT.md` to `ml/leaf/`.
 
-It learns 86 classes of 15 plants (`ml/leaf/classes.py`). After a change in the scripts run `python ml/leaf/make_notebook.py`.
+`ml/leaf/classes.py` lists 86 classes of 15 plants. Classes with fewer than 100 different photos are left out (3 of tea, 1 of coffee), so the model has 82. After a change in the scripts run `python ml/leaf/make_notebook.py`.
 Labels look like `tomato__late_blight`. The app does not know this format yet: it needs the plant choice first.
 
 ## Test the code without data
