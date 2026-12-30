@@ -98,6 +98,17 @@ flutter run -d chrome --dart-define=DUMMY_CROPS=false
 
 On an Android emulator add `--dart-define=API_BASE_URL=http://10.0.2.2:8000`.
 
+## Real Leaf Doctor
+
+The trained model is in `app/assets/models`. It runs on a phone, not in a browser:
+
+```powershell
+cd app; flutter run --dart-define=DUMMY_LEAF=false --dart-define=DUMMY_CAMERA=false
+```
+
+It knows potato, tomato, maize, bell pepper, cassava, mango, strawberry, black pepper, sugarcane and cashew. Results: [ml/leaf/REPORT.md](ml/leaf/REPORT.md).
+The treatment steps in `app/lib/services/leaf_diseases.dart` are a draft. An agriculture officer must check them first.
+
 ## Real camera and expert review
 
 Start the backend with `python tool/run_api.py`. Then start the app and the admin panel:
@@ -109,7 +120,7 @@ cd app; flutter run --dart-define=DUMMY_CAMERA=false --dart-define=DUMMY_EXPERT=
 cd admin; flutter run -d chrome --dart-define=DUMMY_EXPERT=false
 ```
 
-Without a trained model the app never names a disease on a real photo. It offers an expert. The sample photos still show the fixed demo results. With `DUMMY_AUTH` the backend keeps photos in memory and forgets them when it stops.
+With `DUMMY_LEAF=true` the app never names a disease on a real photo. It offers an expert. The sample photos still show the fixed demo results. With `DUMMY_AUTH` the backend keeps photos in memory and forgets them when it stops.
 
 ## Payments and notifications
 

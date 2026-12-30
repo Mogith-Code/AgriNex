@@ -319,4 +319,21 @@ The tests ran in Chrome, because Windows security on the build PC blocks `flutte
 | Phone file as int8 | 63.7%: not good enough, not used. The export now uses float16 and stops if it loses more than 2% |
 
 Tea and coffee can not be offered in the app: most of their LeafNet photos are copies, so tea has only a healthy class and coffee has no healthy class.
-Not tested yet: the float16 file, and the model in the app. TensorFlow is not installed on this PC.
+Phone file as float16: 92.8% on the same photos, and right in 95.4% of its sure answers (`ml/leaf/REPORT.md`).
+
+## Phase 8: the trained Leaf Doctor in the app (30 December 2026)
+
+| Check | Result |
+|---|---|
+| App tests | 393 passed |
+| Model on the Android emulator, 228 photos that were not used in training (4 for each of 57 classes) | 218 right (95.6%). 219 sure answers, 215 of them right. About 0.4 seconds each |
+| By hand: tomato leaf with late blight from the gallery | Tomato Late Blight, 99%, no demo tag |
+| By hand: the same photo, but mango chosen | "We're not sure", no disease name |
+| By hand: healthy potato leaf | Healthy, 99% |
+
+Real: the model and its answers, in the phone app with `DUMMY_LEAF=false`.
+Draft: the treatment steps. An agriculture officer must check `app/lib/services/leaf_diseases.dart` before farmers use them.
+Different from Figma: the question "Which plant is it?" before the camera is new. The model compares only the diseases of that plant.
+Different from the brief: float16 and not int8, because int8 lost too much accuracy.
+Weak points: maize northern leaf blight is mixed with gray leaf spot, and potato pest damage with fungal disease.
+Not tested: photos from a real field, a real phone, the live camera with this model.
