@@ -4,6 +4,7 @@ import 'package:app/screens/setup_screens.dart' show deviceIdFrom;
 import 'package:app/services/app_state.dart';
 import 'package:app/services/dummy_services.dart';
 import 'package:app/services/http_expert.dart';
+import 'package:app/services/leaf_diseases.dart';
 import 'package:app/services/leaf_model.dart';
 import 'package:app/services/leaf_photo.dart';
 import 'package:app/services/models.dart' hide show;
@@ -45,9 +46,22 @@ class FakeExperts {
   Services get services => Services(expert: HttpExpert(url: 'http://x', client: client), leaf: _Unsure());
 }
 
+class _Plants implements LeafDoctorClassifier {
+  String? asked;
+  @override
+  Map<String, String> get plants => leafPlants;
+  @override
+  Future<LeafResult> classify(String image, {Uint8List? bytes, String plant = 'potato'}) async {
+    asked = plant;
+    return const LeafResult('Tomato Leaf Mold', 88, fungal: true, source: 'trained', plant: 'Tomato');
+  }
+}
+
 class _Unsure implements LeafDoctorClassifier {
   @override
-  Future<LeafResult> classify(String image, {Uint8List? bytes}) async => const LeafResult('Leaf Spot', 48, second: 'Potato Early Blight', secondConfidence: 30, fungal: true, source: 'trained');
+  Map<String, String> get plants => const {};
+  @override
+  Future<LeafResult> classify(String image, {Uint8List? bytes, String plant = 'potato'}) async => const LeafResult('Leaf Spot', 48, second: 'Potato Early Blight', secondConfidence: 30, fungal: true, source: 'trained');
 }
 
 void main() {
@@ -85,19 +99,82 @@ void main() {
   });
 
   group('Leaf model', () {
-    const labels = ['healthy', 'potato_early_blight', 'potato_late_blight'];
+    const labels = ['potato__early_blight', 'potato__healthy', 'potato__late_blight', 'tomato__healthy', 'tomato__late_blight'];
     test('scores become a result', () {
-      final r = readScores([.05, .04, .91], labels);
-      expect((r.name, r.confidence, r.fungal, r.source, r.screen), ('Potato Late Blight', 91, true, 'trained', 'F50'));
-      expect(readScores([.97, .02, .01], labels).screen, 'F51');
-      final u = readScores([.0, .599, .401], labels);
+      final r = readScores([.04, .05, .91, 0, 0], labels);
+      expect((r.name, r.confidence, r.fungal, r.source, r.screen, r.plant), ('Potato Late Blight', 91, true, 'trained', 'F50', 'Potato'));
+      expect(readScores([.02, .97, .01, 0, 0], labels).screen, 'F51');
+      final u = readScores([.599, .0, .401, 0, 0], labels);
       expect((u.confidence, u.second, u.secondConfidence, u.screen), (59, 'Potato Late Blight', 40, 'F52'));
-      expect(readScores([.4, .6, 0], labels).screen, 'F50');
-      expect(readScores([.9, .1], ['black_leg', 'healthy']).name, 'Black leg');
+      expect(readScores([.6, .4, 0, 0, 0], labels).screen, 'F50');
+    });
+    test('only the chosen plant is compared', () {
+      const scores = [.0, .0, .30, .05, .65];
+      final t = readScores(scores, labels, plant: 'tomato');
+      expect((t.name, t.confidence, t.fits, t.screen), ('Tomato Late Blight', 92, true, 'F50'));
+      final p = readScores(scores, labels);
+      expect((p.name, p.confidence, p.fits, p.screen), ('Potato Late Blight', 30, false, 'F52'), reason: 'looks like tomato: never sure');
     });
     test('a model that does not fit its labels is refused', () {
       expect(() => readScores([.5, .5], labels), throwsStateError);
-      expect(() => readScores([double.nan, 0, 0], labels), throwsStateError);
+      expect(() => readScores([double.nan, 0, 0, 0, 0], labels), throwsStateError);
+      expect(() => readScores([.5, .5, 0, 0, 0], labels, plant: 'carrot'), throwsStateError);
+      expect(() => readScores([.5, .5], ['potato__healthy', 'potato__new'], plant: 'potato'), throwsStateError);
+    });
+    testWidgets('the app has a name and steps for everything the model can say', (tester) async {
+      await tester.runAsync(() async {
+        final labels = (await rootBundle.loadString('assets/models/labels.txt')).split('\n').where((l) => l.isNotEmpty).toList();
+        for (final plant in leafPlants.keys) {
+          final mine = labels.where((l) => l.startsWith('${plant}__')).toList();
+          expect(mine, contains('${plant}__healthy'));
+          for (final l in mine.where((l) => !l.endsWith('__healthy'))) {
+            final d = leafDiseases[l];
+            expect(d?.steps.length, 3, reason: l);
+            expect(d!.sign, isNotEmpty);
+            expect(diseaseNamed(d.name), same(d), reason: 'two diseases with the name ${d.name}');
+          }
+        }
+        expect(leafDiseases.keys.where((l) => !labels.contains(l)), isEmpty);
+      });
+    });
+    testWidgets('the farmer chooses the plant first', (tester) async {
+      final leaf = _Plants();
+      await show(tester, 'F46', services: Services(leaf: leaf));
+      await tap(tester, 'Scan a leaf');
+      expect(find.text('Which plant is it?'), findsOneWidget);
+      await tap(tester, 'Another plant');
+      expect(current(tester), 'F46');
+      expect(find.textContaining('does not know this plant yet'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tap(tester, 'Scan a leaf');
+      await tap(tester, 'Tomato');
+      expect(current(tester), 'F47');
+      expect(find.text('Tomato leaf'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Take photo'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      await tap(tester, 'Use photo');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 1));
+      expect((leaf.asked, current(tester)), ('tomato', 'F50'));
+      expect(find.text('Tomato Leaf Mold'), findsOneWidget);
+      expect(find.textContaining('Give plants more air'), findsOneWidget);
+      expect(find.textContaining('Demo'), findsNothing);
+      await finish(tester);
+    });
+    test('the plant of an expert case comes from its disease names', () {
+      expect(plantOf(['Healthy leaf', 'Bell Pepper Bacterial Spot']), 'Bell pepper');
+      expect(plantOf(['Tomato Late Blight', '']), 'Tomato');
+      expect(plantOf(['', '']), 'Potato');
+    });
+    testWidgets('a photo of another plant gets no disease name', (tester) async {
+      await show(tester, 'F52');
+      app.update(() => app.leaf = const LeafResult('Tomato Late Blight', 30, second: 'Healthy leaf', source: 'trained', plant: 'Tomato', fits: false));
+      await tester.pump();
+      expect(find.textContaining('not look like a clear tomato leaf'), findsOneWidget);
+      expect(find.text('Tomato Late Blight'), findsNothing);
+      await finish(tester);
     });
     test('the model gets the middle square as RGB', () {
       final p = img.fill(img.Image(width: 300, height: 100), color: img.ColorRgb8(0, 0, 255));
