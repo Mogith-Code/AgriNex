@@ -148,8 +148,11 @@ abstract class CropService {
 }
 
 abstract class LeafDoctorClassifier {
+  /// Plants to choose from: name in the model -> name in the app. Empty in the demo, which shows potato only.
+  Map<String, String> get plants;
+
   /// [bytes] is the farmer's own photo; without it [image] is a sample photo of the app.
-  Future<LeafResult> classify(String image, {Uint8List? bytes});
+  Future<LeafResult> classify(String image, {Uint8List? bytes, String plant = 'potato'});
 }
 
 abstract class ExpertService {

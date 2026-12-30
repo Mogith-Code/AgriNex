@@ -126,6 +126,9 @@ class AppState extends ChangeNotifier {
   String leafImage = Img.late;
   LeafResult? leaf;
 
+  /// The plant the farmer chose, as the model names it.
+  String leafPlant = 'potato';
+
   /// The farmer's own photo. Null while a sample photo is used.
   Uint8List? leafBytes;
   PhotoProblem? photoProblem;
@@ -837,7 +840,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> analyseLeaf() async {
     openScan = null;
-    leaf = await services.leaf.classify(leafImage, bytes: leafBytes);
+    leaf = await services.leaf.classify(leafImage, bytes: leafBytes, plant: leafPlant);
     update(() {
       if (_scanMonth != _month) {
         _scanMonth = _month;

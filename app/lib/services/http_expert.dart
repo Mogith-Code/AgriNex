@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'http_crops.dart' show ApiException;
+import 'leaf_diseases.dart';
 import 'models.dart';
 import 'services.dart';
 
@@ -55,7 +56,7 @@ class HttpExpert implements ExpertService {
         ExpertCase(
           id: s['id'] as String,
           sentAt: DateTime.parse(s['createdAt'] as String).toLocal(),
-          result: LeafResult(s['disease'] as String, s['confidence'] as int, second: s['second'] as String, secondConfidence: s['secondConfidence'] as int, source: s['source'] as String),
+          result: LeafResult(s['disease'] as String, s['confidence'] as int, second: s['second'] as String, secondConfidence: s['secondConfidence'] as int, source: s['source'] as String, plant: plantOf([s['disease'] as String, s['second'] as String])),
           answer: switch (s['expertAnswer']) {
             {'disease': final String d, 'advice': final String a, 'answeredAt': final String t} => ExpertAnswer(d, a, DateTime.parse(t).toLocal()),
             _ => null,

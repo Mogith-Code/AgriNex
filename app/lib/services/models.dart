@@ -97,13 +97,16 @@ class CropDetail {
 }
 
 class LeafResult {
-  const LeafResult(this.name, this.confidence, {this.second = '', this.secondConfidence = 0, this.fungal = false, required this.source});
+  const LeafResult(this.name, this.confidence, {this.second = '', this.secondConfidence = 0, this.fungal = false, required this.source, this.plant = 'Potato', this.fits = true});
 
   /// A real photo while there is no trained model: nothing is guessed.
   static const notChecked = LeafResult('', 0, source: 'demo');
-  final String name, second, source;
+  final String name, second, source, plant;
   final int confidence, secondConfidence;
   final bool fungal;
+
+  /// False when the photo looks like another plant than the chosen one.
+  final bool fits;
   bool get checked => name.isNotEmpty;
   bool get healthy => name == 'Healthy leaf';
 

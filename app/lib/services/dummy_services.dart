@@ -240,7 +240,9 @@ class DummyExpert implements ExpertService {
 
 class DummyLeafDoctor implements LeafDoctorClassifier {
   @override
-  Future<LeafResult> classify(String image, {Uint8List? bytes}) async {
+  Map<String, String> get plants => const {};
+  @override
+  Future<LeafResult> classify(String image, {Uint8List? bytes, String plant = 'potato'}) async {
     await Future<void>.delayed(const Duration(milliseconds: 1600));
     // Never name a disease for a real photo without a trained model.
     if (bytes != null) return LeafResult.notChecked;

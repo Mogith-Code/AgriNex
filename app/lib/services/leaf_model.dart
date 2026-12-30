@@ -1,36 +1,28 @@
 import 'dart:math' as math;
-import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:agrinex_ui/agrinex_ui.dart';
 import 'package:flutter_litert/flutter_litert.dart';
 import 'package:image/image.dart' as img;
+import 'leaf_diseases.dart';
 import 'models.dart';
 import 'services.dart';
 
-/// Class names in `labels.txt` -> the name in the app, and whether it is fungal.
-/// Late blight is a water mould, but it spreads and is managed the same way in humid air.
-const leafLabels = {
-  'healthy': ('Healthy leaf', false),
-  'potato_early_blight': ('Potato Early Blight', true),
-  'potato_late_blight': ('Potato Late Blight', true),
-  'leaf_spot': ('Leaf Spot', true),
-  'powdery_mildew': ('Powdery Mildew', true),
-  'bacterial_wilt': ('Bacterial Wilt', false),
-  'fungi': ('Fungal disease', true),
-  'pest': ('Pest damage', false),
-  'virus': ('Virus disease', false),
-};
-
-(String, bool) _label(String l) => leafLabels[l] ?? (l.replaceAll('_', ' ').replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase()), false);
-
-/// Turns the model's numbers into a result. Percentages are rounded down, so 59.9 % stays "not sure".
-LeafResult readScores(List<double> scores, List<String> labels) {
-  if (scores.length != labels.length || labels.length < 2) throw StateError('labels.txt does not fit the model');
+/// Turns the model's numbers into a result for the plant that the farmer chose.
+/// The same rule as `measure` in ml/leaf/train_leaf.py: only that plant's classes are compared.
+/// Percentages are rounded down, so 59.9 % stays "not sure".
+LeafResult readScores(List<double> scores, List<String> labels, {String plant = 'potato'}) {
+  if (scores.length != labels.length) throw StateError('labels.txt does not fit the model');
   if (scores.any((s) => s.isNaN)) throw StateError('The model gave no answer');
-  final order = List.generate(scores.length, (i) => i)..sort((a, b) => scores[b].compareTo(scores[a]));
-  int percent(int i) => (scores[i] * 100 + 1e-6).floor().clamp(0, 100);
-  final (name, fungal) = _label(labels[order[0]]);
-  return LeafResult(name, percent(order[0]), second: _label(labels[order[1]]).$1, secondConfidence: percent(order[1]), fungal: fungal, source: 'trained');
+  final mine = [for (var i = 0; i < labels.length; i++) if (labels[i].startsWith('${plant}__')) i]..sort((a, b) => scores[b].compareTo(scores[a]));
+  if (mine.length < 2) throw StateError('The model does not know $plant');
+  final share = mine.fold(0.0, (sum, i) => sum + scores[i]);
+  // Less than half for this plant: it is probably another plant, so never a sure answer.
+  final fits = share >= .5;
+  int percent(int i) => (scores[i] / (fits ? share : 1) * 100 + 1e-6).floor().clamp(0, 100);
+  LeafDisease of(int i) => labels[i] == '${plant}__healthy' ? const LeafDisease(healthyLeaf, 'No signs of disease', []) : leafDiseases[labels[i]] ?? (throw StateError('No name for ${labels[i]}'));
+  final first = of(mine[0]);
+  return LeafResult(first.name, percent(mine[0]), second: of(mine[1]).name, secondConfidence: percent(mine[1]), fungal: first.fungal, source: 'trained', plant: leafPlants[plant] ?? plant, fits: fits);
 }
 
 /// The middle square of the photo as [size] x [size] RGB bytes, the same as in training.
@@ -60,7 +52,10 @@ class LiteRtLeafDoctor implements LeafDoctorClassifier {
   }
 
   @override
-  Future<LeafResult> classify(String image, {Uint8List? bytes}) async {
+  Map<String, String> get plants => leafPlants;
+
+  @override
+  Future<LeafResult> classify(String image, {Uint8List? bytes, String plant = 'potato'}) async {
     final net = await _load();
     final photo = bytes ?? (await rootBundle.load('packages/agrinex_ui/$image')).buffer.asUint8List();
     final input = net.getInputTensor(0), output = net.getOutputTensor(0);
@@ -81,6 +76,7 @@ class LiteRtLeafDoctor implements LeafDoctorClassifier {
         final t => throw StateError('The model gives $t output. Export it again with ml/leaf.'),
       },
       _labels,
+      plant: plant,
     );
   }
 }
