@@ -6,7 +6,7 @@
 
 **Right crop, right water, healthy leaves.**
 
-[Watch the explanation video](docs/media/agrinex-explanation.mp4) · [Run it](#run-it) · [Field device](firmware/README.md)
+[Watch the explanation video](docs/media/agrinex-explanation.mp4) · [Figma design](https://www.figma.com/design/twKB6jt28PnMGWSi1js8Bq/AgriNex) · [Run it](#run-it) · [Field device](firmware/README.md)
 
 </div>
 
