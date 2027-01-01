@@ -1,6 +1,21 @@
+<div align="center">
+
+<img src="Assets/brand/FullLogo.png" alt="AgriNex logo" width="200">
+
 # AgriNex
 
-Smart crop advice, watering and leaf checks for farmers in Sri Lanka. The full build brief is in [CLAUDE.md](CLAUDE.md).
+**Right crop, right water, healthy leaves.**
+
+[Watch the explanation video](docs/media/agrinex-explanation.mp4) · [Run it](#run-it) · [Field device](firmware/README.md)
+
+</div>
+
+<img src="docs/media/field-device.jpg" alt="The AgriNex field device prototype with its power supply" width="100%">
+
+AgriNex helps farmers in Sri Lanka choose a crop, water it on time and spot sick
+leaves. It joins a phone app, a low-cost ESP32 field device and an admin panel.
+
+The full build brief is in [CLAUDE.md](CLAUDE.md).
 
 | Folder | What it is |
 |---|---|
